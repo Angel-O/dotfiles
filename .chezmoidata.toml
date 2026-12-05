@@ -50,7 +50,7 @@ ref = "189b0a75a7dfb86383cd746ab6627d1abba0ce11"
 [pins.herdrPlugins.annotate]
 source = "plannotator/herdr-annotate"
 branch = "main"
-ref = "476e834054901d93b540774282e77e869ddd0374"
+ref = "8518049d3cab37fdf642319b17b8f8e0e7507db7"
 
 [pins.herdrPlugins.labels]
 source = "Angel-O/herdr-labels"
