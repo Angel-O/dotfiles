@@ -28,15 +28,12 @@ failure and do not offer cleanup.
 
 ## Consent-based Herdr cleanup
 
-After successful synchronization and when the delivery environments are no
-longer needed, consider only runtime-recorded Herdr workspace ID, worktree path,
-branch, and reference checkout identities. For a shared PR, sync once, then
-consider each recorded environment separately. Missing identities, a dirty or
-mismatched target, or an environment without a Herdr workspace means retain and
-report it; there is no Git-only worktree-removal fallback.
-
-For each eligible target, run the helper's non-mutating check before offering
-cleanup:
+After successful synchronization, assess every runtime-recorded delivery
+environment separately; do not defer merely because removal might be
+convenient later. Consider only its recorded Herdr workspace ID, worktree path,
+actual branch, and the recorded reference checkout and branch. The normal path
+requires a Herdr workspace: run the helper's non-mutating check before offering
+cleanup or acting:
 
 ```sh
 "$HOME/.config/opencode/skills/delivery-sync-and-cleanup/scripts/dispose-environment" \
@@ -44,16 +41,40 @@ cleanup:
   <recorded-reference-checkout>
 ```
 
-Only after that check succeeds, state the exact branch, path, and workspace ID;
-explain that Yes removes the Herdr worktree and workspace, then attempts safe
-local branch deletion. Ask for explicit Yes/No consent. Silence, ambiguity, or
-No leaves the environment intact. On Yes, invoke the same helper with the same
-four recorded identities and without `--check`; it repeats all identity and
-dirty-state checks immediately before mutation.
+If eligible, offer cleanup by stating the exact branch, path, and workspace ID,
+and explain that Yes removes that Herdr worktree and workspace, then attempts
+safe local branch deletion. If there is no already-recorded explicit informed
+consent naming this exact target and action, ask for explicit Yes/No consent;
+without Yes, leave it intact. Reuse prior consent only when target identities
+and removal action match exactly; after the eligibility check, invoke the helper
+with those same four recorded identities and without `--check`. It repeats all
+identity and dirty-state checks immediately before mutation. Never infer consent
+from general cleanup authorization or a different target's consent.
 
-The helper never uses force. It removes the recorded Herdr target before
-attempting `git branch -d`; a Herdr removal failure prevents branch deletion,
-and a later branch-deletion failure is reported as partial success with the
-worktree/workspace removed and branch retained. Report sync, eligibility, and
-each cleanup outcome separately. Never delete a remote branch or choose a
-substitute target.
+A missing Herdr workspace is not eligible for automatic cleanup. As a narrow
+manual fallback, remove a workspace-less worktree only when the user explicitly
+authorizes that exact absolute path and action. Verify the named reference
+checkout/repository, confirm `git worktree list --porcelain` identifies exactly
+that worktree at that path and on the recorded branch, verify its Git root and
+that it is not the reference checkout, and confirm it is clean. Inspect commits
+not reachable from the recorded reference branch; ensure valuable commits remain
+reachable from another retained local branch before removal, and stop to clarify
+if their value or identity is uncertain. Then use
+`git -C <recorded-reference-checkout> worktree remove <exact-worktree-path>`
+without `--force`. If any identity check fails, the worktree is dirty, or normal
+removal refuses, retain and report it; do not bypass Git's safeguards.
+
+The normal helper path never uses force: it removes the recorded Herdr target
+before attempting `git branch -d`; a Herdr removal failure prevents branch
+deletion, and a later branch-deletion failure is reported as partial success
+with the worktree/workspace removed and branch retained. `git branch -D` is not
+a routine fallback. It is allowed only after explicit informed user
+authorization naming the exact local branch and repository. Verify that exact
+branch exists in that repository, is not checked out in any worktree, and
+inspect commits not reachable from its recorded base. Ensure valuable commits
+remain reachable from another retained local branch; stop and obtain
+clarification if their value or identity is uncertain. Then delete only
+that local ref with `git -C <recorded-reference-checkout> branch -D --
+<exact-branch>`. Never force-remove a Herdr workspace or Git worktree, delete a
+remote branch, use a wildcard, or substitute another target. Report sync,
+eligibility, and each cleanup outcome separately.
