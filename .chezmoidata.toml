@@ -74,7 +74,7 @@ ref = "34cb3221c132da53b0af4d14b35c97e8298e66b0"
 [pins.herdrPlugins.bar]
 source = "jeffarese/herdr-bar"
 branch = "main"
-ref = "c349e9ae0806c2613491a11edf93fedb7e77b44d"
+ref = "70b6391dbf37f686c02fcafbb6e009a1672ac530"
 
 [pins.herdrPlugins.reviewr]
 source = "persiyanov/herdr-reviewr"
