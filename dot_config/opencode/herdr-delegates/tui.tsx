@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
 import { createSidebarRows, isInitiatingSession, sidebarHeading } from "./navigation.js"
 import { discoverIncomingTargets, discoverTargets, focusPane, focusSafely, registerNavigationCommand, startRefresh } from "./herdr.js"
+import { SidebarRow } from "./sidebar-row.js"
 
 const REFRESH_MS = 4_000
 
@@ -59,29 +60,7 @@ export default Plugin.define({
         <Show when={rows().length > 0}>
           <box flexDirection="column">
             <text fg={api.theme.text.base}><strong>{sidebarHeading(targets())}</strong></text>
-            <For each={rows()}>{(row) => {
-              return (
-                <box
-                  flexDirection="column"
-                  onMouseUp={(event: any) => {
-                    if (event.button === 0) {
-                      event.preventDefault()
-                      focus(api, row.target)
-                    }
-                  }}
-                >
-                  {row.roleTag
-                    ? (
-                      <box flexDirection="row">
-                        <text fg={row.color} selectable={false}>{row.status}</text>{" "}
-                        <text fg={row.color} selectable={false}>{row.roleTag}</text>{" "}
-                        <text fg={row.color} selectable={false}>{row.name}</text>
-                      </box>
-                    )
-                    : <text fg={row.color} selectable={false}>{row.label}</text>}
-                </box>
-              )
-            }}</For>
+            <For each={rows()}>{(row) => <SidebarRow row={row} onNavigate={(target) => focus(api, target)} />}</For>
           </box>
         </Show>
       ),
