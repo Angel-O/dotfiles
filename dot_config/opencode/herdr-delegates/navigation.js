@@ -114,8 +114,8 @@ export function createSidebarRows(readTargets, agentsAt, fallback) {
     return {
       target,
       label: target.label,
-      status: target.agent.agent_status === "working" ? "●" : " ",
-      roleTag: role === "worker" ? "[W]" : role === "architect" ? "[A]" : undefined,
+      status: target.agent.agent_status === "working" ? "●" : "○",
+      roleTag: role === "worker" ? "[w]" : role === "architect" ? "[a]" : undefined,
       name: role === "worker" || role === "architect"
         ? target.label.startsWith(`${role} · `)
           ? target.label.slice(role.length + 3)

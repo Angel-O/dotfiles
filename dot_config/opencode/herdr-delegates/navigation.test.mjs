@@ -26,8 +26,8 @@ test("sidebar rows show a role-colored dot only for working delegates", () => {
   ]
   const rows = createSidebarRows(() => targets, () => agents, "default")()
 
-  assert.deepEqual(rows.map(({ status }) => status), ["●", "●", " ", " ", " ", " ", " "])
-  assert.deepEqual(rows.slice(0, 2).map(({ roleTag }) => roleTag), ["[W]", "[A]"])
+  assert.deepEqual(rows.map(({ status }) => status), ["●", "●", "○", "○", "○", "○", "○"])
+  assert.deepEqual(rows.slice(0, 2).map(({ roleTag }) => roleTag), ["[w]", "[a]"])
   assert.ok(rows.every(({ status }) => status.length === 1))
   assert.ok(rows.slice(0, 2).every(({ roleTag }) => roleTag.length === 3))
   assert.deepEqual(rows.slice(0, 2).map(({ name }) => name), ["one", "two"])
