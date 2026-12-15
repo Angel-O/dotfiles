@@ -70,7 +70,15 @@ export default Plugin.define({
                     }
                   }}
                 >
-                  <text fg={row.color} selectable={false}>{row.label}</text>
+                  {row.roleTag
+                    ? (
+                      <box flexDirection="row">
+                        <text fg={row.color} selectable={false}>{row.status}</text>{" "}
+                        <text fg={row.color} selectable={false}>{row.roleTag}</text>{" "}
+                        <text fg={row.color} selectable={false}>{row.name}</text>
+                      </box>
+                    )
+                    : <text fg={row.color} selectable={false}>{row.label}</text>}
                 </box>
               )
             }}</For>

@@ -109,11 +109,21 @@ export function destinationColor(target, agentsAt, fallback) {
 }
 
 export function createSidebarRows(readTargets, agentsAt, fallback) {
-  return () => readTargets().map((target) => ({
-    target,
-    label: target.label,
-    color: destinationColor(target, agentsAt, fallback),
-  }))
+  return () => readTargets().map((target) => {
+    const role = target.destinationRole
+    return {
+      target,
+      label: target.label,
+      status: target.agent.agent_status === "working" ? "●" : " ",
+      roleTag: role === "worker" ? "[W]" : role === "architect" ? "[A]" : undefined,
+      name: role === "worker" || role === "architect"
+        ? target.label.startsWith(`${role} · `)
+          ? target.label.slice(role.length + 3)
+          : target.agent.name || target.record.launchName
+        : undefined,
+      color: destinationColor(target, agentsAt, fallback),
+    }
+  })
 }
 
 export function encodedSocket(socket) {
