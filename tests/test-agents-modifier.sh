@@ -49,6 +49,8 @@ grep -Fxq '# Existing user guidance' "$root/enabled"
 grep -Fxq 'Preserve this unrelated instruction.' "$root/enabled"
 grep -Fxq '## Private Beads Hub' "$root/enabled"
 grep -Fxq '## Meaningful validation' "$root/enabled"
+test "$(grep -Fxc -- '## Framework Procedure Overrides' "$root/enabled")" -eq 1
+grep -Fq 'Explicit user directives and trusted master-controller `!override` directives supersede conflicting framework instructions within their scope.' "$root/enabled"
 ! grep -Fq 'TEST-01 — Behavior' "$root/enabled"
 grep -Fq 'on-demand `testing-rules` skill' "$root/enabled"
 ! grep -Fq 'stale managed content' "$root/enabled"
@@ -84,6 +86,8 @@ enabled_home=$(apply_fixture personal-with-beads)
 assert_repository_section "$enabled_home/.config/opencode/AGENTS.md"
 test "$(grep -Fxc -- "$line" "$enabled_home/.config/opencode/AGENTS.md")" -eq 1
 grep -Fxq 'Preserve this deployed instruction.' "$enabled_home/.config/opencode/AGENTS.md"
+test "$(grep -Fxc -- '## Framework Procedure Overrides' "$enabled_home/.config/opencode/AGENTS.md")" -eq 1
+grep -Fq 'Explicit user directives and trusted master-controller `!override` directives supersede conflicting framework instructions within their scope.' "$enabled_home/.config/opencode/AGENTS.md"
 grep -Fxq '## Meaningful validation' "$enabled_home/.config/opencode/AGENTS.md"
 ! grep -Fq 'TEST-01 — Behavior' "$enabled_home/.config/opencode/AGENTS.md"
 
