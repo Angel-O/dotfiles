@@ -10,15 +10,18 @@ test("linked rows render compact tags, status, role colors, and navigate on clic
     { destinationSessionID: "sesArchitect" },
     { destinationSessionID: "sesOrchestrator" },
   ]
+  const workingRow = { target: targets[0], color: "green", status: "●", roleTag: "[W]", name: "same · sesW1" }
+  const idleRow = { target: targets[1], color: "blue", status: " ", roleTag: "[A]", name: "same · sesA2" }
+  const incomingRow = { target: targets[2], color: "yellow", label: "orchestrator · main" }
   const navigated: any[] = []
   const { captureCharFrame, captureSpans, mockMouse, renderer } = await testRender(
     () => (
       <box flexDirection="column">
-        <SidebarRow row={{ target: targets[0], color: "green", status: "●", roleTag: "[W]", name: "same · sesW1" }}
+        <SidebarRow row={workingRow}
           onNavigate={(target) => navigated.push(target)} />
-        <SidebarRow row={{ target: targets[1], color: "blue", status: " ", roleTag: "[A]", name: "same · sesA2" }}
+        <SidebarRow row={idleRow}
           onNavigate={(target) => navigated.push(target)} />
-        <SidebarRow row={{ target: targets[2], color: "yellow", label: "orchestrator · main" }}
+        <SidebarRow row={incomingRow}
           onNavigate={(target) => navigated.push(target)} />
       </box>
     ),
