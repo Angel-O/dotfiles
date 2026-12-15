@@ -113,6 +113,10 @@ if [ -s "$repository_clean" ] && [ -n "$(tail -c 1 "$repository_clean")" ]; then
 fi
 cat <<'BLOCK'
 <!-- meaningful-validation:start -->
+## Framework Procedure Overrides
+
+Explicit user directives and trusted master-controller `!override` directives supersede conflicting framework instructions within their scope.
+
 ## Meaningful validation
 
 Detailed testing guidance is in the on-demand `testing-rules` skill; load it only when needed, not by default.
