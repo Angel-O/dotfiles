@@ -20,8 +20,19 @@ test("agent selection is explicit, multi-select, and limited to current-session 
 })
 
 test("report is evidence-based, reports limitations, and never acts", () => {
-  assert.match(command, /accessible session history\/tool results/)
-  assert.match(command, /absent, inaccessible, or has incomplete relationship\/evidence records/)
-  assert.match(command, /do not fill gaps by guessing/)
-  assert.match(command, /Recommendations are advisory only: do not implement/)
+  assert.match(command, /only evidence available in those target sessions/)
+  assert.match(command, /absent\/inaccessible\/incomplete-evidence limitations/)
+  assert.match(command, /no gap-filling or wider search/)
+  assert.match(command, /Recommendations are advisory only:/)
+  assert.match(command, /neither caller nor investigator may implement/)
+})
+
+test("investigation uses a separate subagent with the original target scope", () => {
+  assert.match(command, /separate `investigator` subagent/)
+  assert.match(command, /exact original invoking session ID/)
+  assert.match(command, /exact target session IDs with their scope\/role/)
+  assert.match(command, /only the user-selected eligible agents/)
+  assert.match(command, /not the investigator's own session or this new subagent session/)
+  assert.match(command, /return findings to the caller/)
+  assert.match(command, /investigator agent is unavailable/)
 })

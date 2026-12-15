@@ -2,7 +2,7 @@
 description: "Retrospective on orchestration: session | delegate | subagent (default: session)"
 ---
 
-Review orchestration and report recommendations only. Never apply recommendations, edit files, change agent/session state, or launch agents.
+Review orchestration and report recommendations only. Never apply recommendations or edit files. Run the retrospective investigation in a separate `investigator` subagent; do not perform it in the invoking session.
 
 Accepted invocations:
 
@@ -18,6 +18,6 @@ For delegates, use the existing Herdr relationship records and readers (the `her
 
 For subagents, use OpenCode's native session listing filtered by `parentID` equal to the current session ID. Do not list or inspect unrelated sessions.
 
-Assess only evidence available in the current session or selected agents' accessible session history/tool results. Identify concrete orchestration failures, their evidence, impact, and specific improvements. Separate observed facts from inference. Explicitly state when an agent is absent, inaccessible, or has incomplete relationship/evidence records; do not fill gaps by guessing or widening the search. If no actionable issue is evidenced, say so.
+After resolving the mode and any selection, launch a separate `investigator` subagent for the retrospective. Pass it the exact original invoking session ID and exact target session IDs with their scope/role: current session only for session mode, or only the user-selected eligible agents (all eligible IDs only when `All` was selected). The prompt must explicitly say to inspect those target IDs using their session history, not the investigator's own session or this new subagent session; do not rely on its default/current session context. The investigator must assess only evidence available in those target sessions and return findings to the caller. If the investigator agent is unavailable or cannot access a target, report that limitation rather than doing the investigation in the caller or widening scope.
 
-Report what went wrong and how orchestration could improve, with evidence and limitations. Recommendations are advisory only: do not implement or otherwise act on them.
+In the investigator prompt, request concrete orchestration failures, evidence, impact, specific improvements, separation of observed facts from inference, and explicit absent/inaccessible/incomplete-evidence limitations; no gap-filling or wider search. Have it say when no actionable issue is evidenced. Report the investigator's returned findings and limitations to the user. Recommendations are advisory only: neither caller nor investigator may implement or otherwise act on them.
