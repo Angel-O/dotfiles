@@ -1,0 +1,23 @@
+---
+description: "Retrospective on orchestration: session | delegate | subagent (default: session)"
+---
+
+Review orchestration and report recommendations only. Never apply recommendations, edit files, change agent/session state, or launch agents.
+
+Accepted invocations:
+
+| Invocation | Scope |
+| --- | --- |
+| `/retro` or `/retro session` | Current session only (default). |
+| `/retro delegate` | Choose among this session's recorded worker/architect delegates. |
+| `/retro subagent` | Choose among native subagents whose parent is this session. |
+
+Reject any other argument clearly, including extra arguments; do not guess a mode. For `delegate` or `subagent`, discover eligible agents only for the current session and ask one `question` with `multiple: true`, listing each eligible agent by name and role and including `All`. Do not select agents automatically. If no eligible agents are found, report that and stop. If `All` is chosen, assess only the listed eligible agents; otherwise assess only selected agents.
+
+For delegates, use the existing Herdr relationship records and readers (the `herdr-delegates` plugin and its relationship registry under `~/.local/state/herdr/session-relationships/`, keyed by the encoded `HERDR_SOCKET_PATH`). Include only validated, live worker or architect records whose orchestrator session ID is the current session, matching their delegate session IDs against the Herdr agent list. Do not infer delegates from names, panes, workspaces, or unrelated sessions; separately launched Herdr delegates are not native subagents.
+
+For subagents, use OpenCode's native session listing filtered by `parentID` equal to the current session ID. Do not list or inspect unrelated sessions.
+
+Assess only evidence available in the current session or selected agents' accessible session history/tool results. Identify concrete orchestration failures, their evidence, impact, and specific improvements. Separate observed facts from inference. Explicitly state when an agent is absent, inaccessible, or has incomplete relationship/evidence records; do not fill gaps by guessing or widening the search. If no actionable issue is evidenced, say so.
+
+Report what went wrong and how orchestration could improve, with evidence and limitations. Recommendations are advisory only: do not implement or otherwise act on them.
