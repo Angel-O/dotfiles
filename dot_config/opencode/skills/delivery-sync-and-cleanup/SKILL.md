@@ -1,14 +1,15 @@
 ---
 name: delivery-sync-and-cleanup
-description: Synchronize a verified merged PR's recorded reference checkout and consent-dispose of its exact Herdr delivery environments.
+description: Synchronize merged PRs and consent-dispose of eligible recorded Herdr delivery environments.
 ---
 
 # Delivery Sync and Cleanup
 
-This procedure is independent of tracking. Run it after the router verifies a
-merged PR and provides its full URL and the runtime-recorded reference checkout
-and delivery environments. Do not infer missing identities or reconstruct the
-helpers' shell sequencing.
+This procedure is independent of tracking. For merged-PR closeout, run it
+after the router verifies the PR and provides its full URL and runtime-recorded
+reference checkout and delivery environments. For successful local-commit
+closeout, use only the cleanup section; do not run reference synchronization.
+Do not infer missing identities or reconstruct the helpers' shell sequencing.
 
 ## Synchronization
 
@@ -28,7 +29,8 @@ failure and do not offer cleanup.
 
 ## Consent-based Herdr cleanup
 
-After successful synchronization, assess every runtime-recorded delivery
+After successful synchronization for a PR, or successful local-commit
+closeout without synchronization, assess every runtime-recorded delivery
 environment separately; do not defer merely because removal might be
 convenient later. Consider only its recorded Herdr workspace ID, worktree path,
 actual branch, and the recorded reference checkout and branch. The normal path
