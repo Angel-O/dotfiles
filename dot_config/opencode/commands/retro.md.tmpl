@@ -1,0 +1,23 @@
+---
+description: "Retrospective on orchestration: session | delegate | subagent (default: session)"
+---
+
+Review orchestration and report recommendations only. Never apply recommendations or edit files. Run the retrospective investigation in a separate `investigator` subagent; do not perform it in the invoking session.
+
+Accepted invocations:
+
+| Invocation | Scope |
+| --- | --- |
+| `/retro` or `/retro session` | Current session only (default). |
+| `/retro delegate` | Choose among this session's recorded worker/architect delegates. |
+| `/retro subagent` | Choose among native subagents whose parent is this session. |
+
+Reject any other argument clearly, including extra arguments; do not guess a mode. For `delegate` or `subagent`, discover eligible agents only for the current session and ask one `question` with `multiple: true`, listing each eligible agent by name and role and including `All`. Do not select agents automatically. If no eligible agents are found, report that and stop. If `All` is chosen, assess only the listed eligible agents; otherwise assess only selected agents.
+
+For delegates, use the existing Herdr relationship records and readers (the `herdr-delegates` plugin and its relationship registry under `~/.local/state/herdr/session-relationships/`, keyed by the encoded `HERDR_SOCKET_PATH`). Include only validated, live worker or architect records whose orchestrator session ID is the current session, matching their delegate session IDs against the Herdr agent list. Do not infer delegates from names, panes, workspaces, or unrelated sessions; separately launched Herdr delegates are not native subagents.
+
+For subagents, use OpenCode's native session listing filtered by `parentID` equal to the current session ID. Do not list or inspect unrelated sessions.
+
+After resolving the mode and any selection, launch a separate `investigator` subagent for the retrospective. Pass it the exact original invoking session ID and exact target session IDs with their scope/role: current session only for session mode, or only the user-selected eligible agents (all eligible IDs only when `All` was selected). The prompt must explicitly say to inspect those target IDs using their session history, not the investigator's own session or this new subagent session; do not rely on its default/current session context. The investigator must assess only evidence available in those target sessions and return findings to the caller. If the investigator agent is unavailable or cannot access a target, report that limitation rather than doing the investigation in the caller or widening scope.
+
+In the investigator prompt, request concrete orchestration failures, evidence, impact, specific improvements, separation of observed facts from inference, and explicit absent/inaccessible/incomplete-evidence limitations; no gap-filling or wider search. Have it say when no actionable issue is evidenced. Report the investigator's returned findings and limitations to the user. Recommendations are advisory only: neither caller nor investigator may implement or otherwise act on them.
