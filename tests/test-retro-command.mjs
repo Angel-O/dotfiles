@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 
-const command = await readFile(new URL("./retro.md.tmpl", import.meta.url), "utf8")
+const command = await readFile(new URL("../dot_config/opencode/commands/retro.md.tmpl", import.meta.url), "utf8")
 
 test("retro exposes bounded modes and a session default", () => {
   assert.match(command, /description: .*session \| delegate \| subagent/)
