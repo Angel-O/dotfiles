@@ -11,7 +11,7 @@ test("linked rows render compact tags, status, role colors, and navigate on clic
     { destinationSessionID: "sesOrchestrator" },
   ]
   const workingRow = { target: targets[0], color: "green", status: "●", roleTag: "[W]", name: "same · sesW1" }
-  const idleRow = { target: targets[1], color: "blue", status: " ", roleTag: "[A]", name: "same · sesA2" }
+  const idleRow = { target: targets[1], color: "blue", status: "○", roleTag: "[A]", name: "same · sesA2" }
   const incomingRow = { target: targets[2], color: "yellow", label: "orchestrator · main" }
   const navigated: any[] = []
   const { captureCharFrame, captureSpans, mockMouse, renderer } = await testRender(
@@ -31,7 +31,7 @@ test("linked rows render compact tags, status, role colors, and navigate on clic
     await renderer.idle()
     const frame = captureCharFrame()
     assert.match(frame, /● \[W\] same · sesW1/)
-    assert.match(frame, /  \[A\] same · sesA2/)
+    assert.match(frame, /○ \[A\] same · sesA2/)
     assert.match(frame, /orchestrator · main/)
     const spans = captureSpans().lines.flatMap(({ spans }) => spans)
     assert.ok(spans.some(({ text, fg }) => text.includes("[W]") && fg.g > fg.r))
