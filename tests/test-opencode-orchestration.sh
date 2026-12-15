@@ -83,6 +83,23 @@ assert gate_rules == [
 assert not any(action in {'read', 'glob', 'grep', 'edit', 'external_directory', 'subagent'}
                and effect == 'allow' for action, _, effect in gate_rules)
 PY
+python3 - "$source_dir/dot_config/opencode/agents/orchestrator.md.tmpl" \
+  "$commands_dir/orchestrate-task.md.tmpl" "$commands_dir/orchestrate-epic.md.tmpl" <<'PY'
+import sys
+from pathlib import Path
+
+orchestrator, task, epic = (Path(path).read_text() for path in sys.argv[1:])
+for text in (orchestrator, task, epic):
+    assert "background: true" in text
+    assert any(phrase in text for phrase in ("not delivery", "not that work was delivered", "not be treated as delivery"))
+    assert "read_session" in text
+    assert "blocked" in text and "command failure" in text
+    assert "overlap" in text.lower()
+assert "herdr agent prompt <architect-name>" in epic
+assert "recorded session ID" in orchestrator
+assert "repeat the active wait" not in orchestrator + task + epic
+assert "actively wait" not in orchestrator + task + epic
+PY
 
 apply_fixture() {
   local fixture=$1
