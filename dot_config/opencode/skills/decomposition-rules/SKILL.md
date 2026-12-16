@@ -7,6 +7,14 @@ description: Canonical DEC-01 through DEC-05 rules for reviewing architecture-ba
 
 For architecture-backed work, the architect authors concrete executable slices and self-assesses each rule below. The independent reviewer evaluates the actual proposal against approved scope and this manifest; author labels are not evidence. Record `PASS`, `FAIL`, or `N/A` per rule with evidence. `N/A` requires a reason. Missing or inconclusive evidence is not a pass. A failed rule or missing required evidence blocks publication and launch until the evidenced defect is corrected. Unresolved product or architecture decisions return to the user; do not turn them into accepted planning gaps.
 
+## Evidence-backed sizing and execution waves
+
+Assess planned work as Small, Medium, or Large using evidence for anticipated affected surface, substantive work, coupling, and verification. Small work is localized, routine, limited in coupling, and straightforward to verify; Medium work has meaningful but bounded scope or coordination/verification needs; Large work has at least one broad, substantial, highly coupled, or difficult-to-verify dimension. Use the highest evidenced dimension rather than averaging dimensions. Cite the known affected areas, behaviors, interfaces/prerequisites, and verification demands supporting the assessment. Materially consequential unknowns remain unsized until bounded discovery resolves them. Do not substitute fixed file, line, or time thresholds, activity estimates without evidence, or application-specific models.
+
+A Large logical outcome may remain one task. Make its execution manageable by identifying bounded execution waves and, for each, the work, prerequisites, evidence of progress, and remaining work. The same worker may perform sequential waves. Do not invent task boundaries where no independently acceptable outcome exists; if no credible manageable wave can be identified, report the limitation and seek the needed decision. These execution waves organize work within an outcome; they are distinct from dependency scheduling waves between tasks.
+
+No intermediate execution wave is required to compile, be complete, or be independently deliverable. Preserve useful partial work and its evidence; final task acceptance and the selected validation requirements still apply. Reassess when observed work materially invalidates the sizing or wave plan: the worker reports the changed evidence and remaining work, and the orchestrator decides whether to continue within scope or seek authorization. Do not silently broaden the assignment.
+
 | Rule | Applicability | Evidence required | Failure condition |
 | --- | --- | --- | --- |
 | DEC-01 Preserve approved scope | Every proposal | Trace each approved capability and acceptance criterion to proposed tasks; show exclusions and no unauthorized additions. | An approved outcome is omitted, or scope is invented/expanded. |
