@@ -14,7 +14,7 @@ Write concise worker contracts, not conversation summaries. Follow `beads-hub` f
 - **Undefined concrete work:** propose a **todo**, even if the user requests a bug or task. Explain what needs refinement; do not silently substitute record types. Ask a focused question first when it can resolve the gap immediately.
 - When a todo becomes concrete work, create the implementation Bead from it using `beads-hub`. A todo is capture, not an implementation assignment.
 
-Workers may choose local coding details. They must not have to rediscover the root cause, determine the intended outcome, choose the fundamental scope, or define or infer acceptance criteria.
+Workers may choose local coding details. They must not have to rediscover the root cause, determine the intended outcome, choose the fundamental scope, or define or infer acceptance criteria. For a potentially Large outcome, use the canonical evidence-backed sizing and execution-wave guidance in `decomposition-rules`; record its sizing evidence and manageable wave plan in `Implementation approach` without splitting one logical outcome artificially.
 
 ## Required structures
 
