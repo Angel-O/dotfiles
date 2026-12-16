@@ -21,7 +21,7 @@ branch = "feature/repository-aware-correlations"
 ref = "811b9143c214bc96e09a0956aaafb0b0264d14d8"
 
 [pins.openCodePlugins]
-quota = "6.3.1"
+quota = "6.4.0"
 plannotator = "0.29.35"
 handoff = "0.7.0"
 warp = "0.2.0"
