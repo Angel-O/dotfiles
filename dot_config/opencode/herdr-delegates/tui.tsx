@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
-import { createSidebarRows, isInitiatingSession, sidebarHeading } from "./navigation.js"
+import { createSidebarRows, isInitiatingSession, readDestinationSession, sidebarHeading } from "./navigation.js"
 import { discoverIncomingTargets, discoverTargets, focusPane, focusSafely, registerNavigationCommand, startRefresh } from "./herdr.js"
 import { SidebarRow } from "./sidebar-row.js"
 
@@ -18,7 +18,10 @@ async function refresh(api: any, sessionID: string) {
       await api.data.location.agent.sync({ directory: location })
     } catch {}
   }
-  return targets
+  return Promise.all(targets.map(async (target) => ({
+    ...target,
+    session: await readDestinationSession(api.client, target.destinationSessionID),
+  })))
 }
 
 function focus(api: any, target: any) {
@@ -45,6 +48,7 @@ export default Plugin.define({
       targets,
       (location: any) => api.data.location.agent.list(location ?? api.location) ?? [],
       api.theme.text.base,
+      (target: any) => target.session,
     )
     registerNavigationCommand(api, rows, (target: any) => focus(api, target))
     const disposeRefresh = startRefresh(() => {

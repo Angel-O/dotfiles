@@ -108,13 +108,25 @@ export function destinationColor(target, agentsAt, fallback) {
   return roleColor(target.destinationRole ?? target.record.delegateRole, agentsAt(location)) ?? fallback
 }
 
-export function createSidebarRows(readTargets, agentsAt, fallback) {
+export async function readDestinationSession(client, sessionID) {
+  try {
+    return await client.session.get({ sessionID })
+  } catch {
+    return undefined
+  }
+}
+
+export function createSidebarRows(readTargets, agentsAt, fallback, sessionAt = () => undefined) {
   return () => readTargets().map((target) => {
     const role = target.destinationRole
+    const session = sessionAt(target)
+    const idle = session?.time?.idle
+    const viewed = session?.time?.viewed
     return {
       target,
       label: target.label,
-      status: target.agent.agent_status === "working" ? "●" : "○",
+      status: target.agent.agent_status === "working" ? "●"
+        : idle != null && viewed != null && viewed >= idle ? "○" : "✓",
       roleTag: role === "worker" ? "[w]" : role === "architect" ? "[a]" : undefined,
       name: role === "worker" || role === "architect"
         ? target.label.startsWith(`${role} · `)
