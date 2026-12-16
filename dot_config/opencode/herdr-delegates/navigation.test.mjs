@@ -17,7 +17,7 @@ function target(role, status, name = role) {
   }
 }
 
-test("sidebar rows show a role-colored dot only for working delegates", () => {
+test("sidebar rows keep the working dot and do not treat missing session data as viewed", () => {
   const targets = [
     target("worker", "working", "one"),
     target("architect", "working", "two"),
@@ -26,7 +26,7 @@ test("sidebar rows show a role-colored dot only for working delegates", () => {
   ]
   const rows = createSidebarRows(() => targets, () => agents, "default")()
 
-  assert.deepEqual(rows.map(({ status }) => status), ["●", "●", "○", "○", "○", "○", "○"])
+  assert.deepEqual(rows.map(({ status }) => status), ["●", "●", "✓", "✓", "✓", "✓", "✓"])
   assert.deepEqual(rows.slice(0, 2).map(({ roleTag }) => roleTag), ["[w]", "[a]"])
   assert.ok(rows.every(({ status }) => status.length === 1))
   assert.ok(rows.slice(0, 2).every(({ roleTag }) => roleTag.length === 3))

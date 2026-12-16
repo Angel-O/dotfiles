@@ -9,7 +9,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-const { outgoingTargets, incomingTargets, isInitiatingSession, sidebarHeading, encodedSocket, focusLiveTarget, createSidebarRows, validRecord } = await import(pathToFileURL(process.argv[2]))
+const { outgoingTargets, incomingTargets, isInitiatingSession, sidebarHeading, encodedSocket, focusLiveTarget, createSidebarRows, readDestinationSession, validRecord } = await import(pathToFileURL(process.argv[2]))
 const { discoverTargets, discoverIncomingTargets, focusPane, focusSafely, readRecords, registerNavigationCommand, startRefresh } = await import(pathToFileURL(process.argv[2].replace("navigation.js", "herdr.js")))
 const record = {
   schemaVersion: 1,
@@ -46,12 +46,44 @@ const agentConfigAt = (location) => {
   return []
 }
 let rowState = []
+const sessions = new Map()
 const displayedRows = createSidebarRows(() => rowState, agentConfigAt, "theme-text")
+const displayedStatusRows = createSidebarRows(() => rowState, () => [], "theme-text", (target) => sessions.get(target.destinationSessionID))
 assert.deepEqual(displayedRows(), [])
 rowState = [{ record, agent: worker, label: "worker · worker-one" }]
 assert.deepEqual(displayedRows().map(({ label, color }) => ({ label, color })), [
   { label: "worker · worker-one", color: "#configured" },
 ])
+const statusTargets = [
+  ...["active", "unviewed", "viewed", "failed", "interrupted", "missing"].map((id, index) => ({
+    label: id,
+    destinationSessionID: id,
+    destinationRole: "worker",
+    record,
+    agent: { agent_status: ["working", "idle", "done", "blocked", "idle", "idle"][index] },
+  })),
+]
+sessions.set("active", { time: { idle: 10, viewed: 0 } })
+sessions.set("unviewed", { time: { idle: 10, viewed: 0 } })
+sessions.set("viewed", { time: { idle: 10, viewed: 10 } })
+sessions.set("failed", { time: { idle: 10, viewed: 0 } })
+sessions.set("interrupted", { time: { idle: 10 } })
+rowState = statusTargets
+assert.deepEqual(displayedStatusRows().map(({ status }) => status), ["●", "✓", "○", "✓", "✓", "✓"])
+const clientCalls = []
+const viewedSession = await readDestinationSession({ session: { get: async (request) => {
+  clientCalls.push(request)
+  return { time: { idle: 10, viewed: 10 } }
+} } }, "sesViewed")
+assert.deepEqual(clientCalls, [{ sessionID: "sesViewed" }])
+const fetchedViewedRow = createSidebarRows(
+  () => [{ ...statusTargets[2], session: viewedSession }], () => [], "theme-text", (target) => target.session,
+)()
+assert.equal(fetchedViewedRow[0].status, "○")
+sessions.set("unviewed", { time: { idle: 20, viewed: 10 } })
+assert.equal(displayedStatusRows()[1].status, "✓")
+sessions.set("unviewed", { time: { idle: 20, viewed: 20 } })
+assert.equal(displayedStatusRows()[1].status, "○")
 rowState = [{
   record, agent: orchestrator, destinationRole: "orchestrator", label: "orchestrator · main",
 }]
