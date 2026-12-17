@@ -1,0 +1,61 @@
+#!/bin/sh
+set -eu
+
+{{- if not (or .modules.opencode (and .modules.herdr (dig "herdrPlugins" "memex" true .))) }}
+exit 0
+{{- else }}
+if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
+  exit 0
+fi
+
+version={{ .pins.memexCli.tag | quote }}
+sha256={{ .pins.memexCli.archiveSha256 | quote }}
+asset="memex-${version#v}-macos-arm64.tar.gz"
+bin_dir="$HOME/.local/bin"
+state_dir="$HOME/.local/share/memex-cli"
+binary="$bin_dir/memex"
+
+if [ -x "$binary" ] && [ -f "$state_dir/version" ] &&
+  [ "$(cat "$state_dir/version")" = "$version $sha256" ]; then
+  exit 0
+fi
+if [ -e "$binary" ] && [ ! -f "$state_dir/version" ]; then
+  printf '%s exists but is not managed by this installer; refusing to overwrite it.\n' "$binary" >&2
+  exit 1
+fi
+
+command -v curl >/dev/null 2>&1 || {
+  printf 'The Memex CLI installer requires curl.\n' >&2
+  exit 1
+}
+mkdir -p "$bin_dir" "$state_dir"
+tmp=$(mktemp -d "$bin_dir/.memex.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+archive="$tmp/$asset"
+curl -fsSL --retry 2 --output "$archive" \
+  "https://github.com/{{ .pins.memexCli.source }}/releases/download/$version/$asset"
+if command -v shasum >/dev/null 2>&1; then
+  actual_sha256=$(shasum -a 256 "$archive" | awk '{print $1}')
+elif command -v sha256sum >/dev/null 2>&1; then
+  actual_sha256=$(sha256sum "$archive" | awk '{print $1}')
+else
+  printf 'The Memex CLI installer requires shasum or sha256sum.\n' >&2
+  exit 1
+fi
+if [ "$actual_sha256" != "$sha256" ]; then
+  printf 'Memex CLI archive checksum mismatch: expected %s, got %s.\n' \
+    "$sha256" "$actual_sha256" >&2
+  exit 1
+fi
+
+mkdir "$tmp/extract"
+tar -xzf "$archive" -C "$tmp/extract"
+matches=$(find "$tmp/extract" -type f -name memex -print)
+if [ "$(printf '%s\n' "$matches" | wc -l | tr -d ' ')" -ne 1 ]; then
+  printf 'Memex CLI archive has an unexpected layout.\n' >&2
+  exit 1
+fi
+install -m 755 "$matches" "$tmp/memex"
+mv -f "$tmp/memex" "$binary"
+printf '%s\n' "$version $sha256" >"$state_dir/version"
+{{- end }}
