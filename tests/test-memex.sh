@@ -196,24 +196,38 @@ cat >"$root/install-bin/curl" <<'EOF'
 while [ "$#" -gt 0 ]; do
   case $1 in --output) output=$2; shift 2 ;; --retry) shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac
 done
-printf '%s\\n' "$url" >>"$MEMEX_URL_LOG"
+printf '%s\n' "$url" >>"$MEMEX_URL_LOG"
 cp "$FAKE_MEMEX_ARCHIVE" "$output"
 EOF
 chmod +x "$root/install-bin/uname" "$root/install-bin/curl"
 install_home="$root/cli-home"
-MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release1.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \\
+MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release1.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \
   sh "$root/install-v1.sh"
 test "$("$install_home/.local/bin/memex")" = first
 grep -Fxq "https://github.com/nicosuave/memex/releases/download/$pin_version/memex-${pin_version#v}-macos-arm64.tar.gz" "$root/urls"
 : >"$root/urls"
-MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release1.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \\
+MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release1.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \
   sh "$root/install-v1.sh"
 test ! -s "$root/urls"
-MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release2.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \\
+MEMEX_URL_LOG="$root/urls" FAKE_MEMEX_ARCHIVE="$root/release2.tar.gz" HOME="$install_home" PATH="$root/install-bin:$PATH" \
   sh "$root/install-v2.sh"
 test "$("$install_home/.local/bin/memex")" = second
 grep -Fxq "$next_version $hash2" "$install_home/.local/share/memex-cli/version"
 grep -Fxq "https://github.com/nicosuave/memex/releases/download/$next_version/memex-${next_version#v}-macos-arm64.tar.gz" "$root/urls"
+python3 - "$root/install-v1.sh" "$root/install-bad-checksum.sh" "$hash1" <<'PY'
+from pathlib import Path
+import sys
+text = Path(sys.argv[1]).read_text().replace(sys.argv[3], "0" * 64)
+Path(sys.argv[2]).write_text(text)
+PY
+bad_checksum_home="$root/bad-checksum-home"
+if MEMEX_URL_LOG="$root/bad-checksum-urls" FAKE_MEMEX_ARCHIVE="$root/release1.tar.gz" HOME="$bad_checksum_home" PATH="$root/install-bin:$PATH" \
+  sh "$root/install-bad-checksum.sh" 2>"$root/bad-checksum.error"; then
+  printf 'Memex installer accepted a mismatched archive checksum.\n' >&2
+  exit 1
+fi
+assert_contains "$root/bad-checksum.error" 'archive checksum mismatch'
+test ! -e "$bad_checksum_home/.local/bin/memex"
 conflict_home="$root/conflict-home"
 mkdir -p "$conflict_home/.local/bin"
 printf user-managed >"$conflict_home/.local/bin/memex"
