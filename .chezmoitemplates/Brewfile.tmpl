@@ -31,7 +31,9 @@ brew "glow"
 cask "lm-studio"
 {{- end }}
 {{- if or .modules.opencode (and .modules.herdr (dig "herdrPlugins" "memex" true .)) }}
+{{- if not (and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64")) }}
 brew "memex"
+{{- end }}
 {{- end }}
 {{- if .modules.starship }}
 brew "starship"

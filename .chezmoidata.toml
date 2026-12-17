@@ -79,3 +79,8 @@ ref = "70b6391dbf37f686c02fcafbb6e009a1672ac530"
 [pins.herdrPlugins.reviewr]
 source = "persiyanov/herdr-reviewr"
 ref = "v0.52.2"
+
+[pins.memexCli]
+source = "nicosuave/memex"
+tag = "v0.40.0"
+archiveSha256 = "6d310a7a9faef2e96eb4a0c9ff7b0686955afb45f463ce7942402a1aa73d4024"

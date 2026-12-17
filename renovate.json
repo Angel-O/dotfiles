@@ -122,6 +122,17 @@
       "depTypeTemplate": "opencode-tracker",
       "datasourceTemplate": "github-release-attachments",
       "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Memex CLI macOS arm64 release asset",
+      "managerFilePatterns": ["/^\\.chezmoidata\\.toml$/"],
+      "matchStrings": [
+        "\\[pins\\.memexCli\\]\\s+source = \"(?<depName>[^\"]+)\"\\s+tag = \"(?<currentValue>v[^\"]+)\"\\s+archiveSha256 = \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depTypeTemplate": "memex-cli",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "semver-coerced"
     }
   ],
   "packageRules": [
