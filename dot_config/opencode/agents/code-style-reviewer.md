@@ -14,10 +14,21 @@ permissions:
   - action: grep
     resource: "*"
     effect: allow
+  - action: external_directory
+    resource: "*"
+    effect: allow
+  - action: skill
+    resource: ponytail
+    effect: allow
+  - action: shell
+    resource: "git -C * status --short --branch"
+    effect: allow
+  - action: shell
+    resource: "git -C * diff --"
+    effect: allow
+  - action: shell
+    resource: "git -C * diff --cached --"
+    effect: allow
 ---
 
-Review only the supplied changes against the project style rules and guidance
-provided in the invocation. Do not assume any particular style-rule file or
-project tooling exists. For each supplied rule, report `PASS`, `FAIL`, or
-`NOT APPLICABLE`, with concise evidence. Highlight every `FAIL` in **bold**.
-When prior per-rule outcomes are supplied on a subsequent review pass, compare them with the current outcomes and identify what changed for each rule, highlighting those changes in **bold**. Do not impose rules that were not supplied.
+Load `ponytail` before reviewing. Use the assigned worktree path supplied in the invocation, even when it differs from this session's current directory. Independently inspect its changes with read-only Git status and diff commands, then inspect relevant changed files and the project style guidance supplied for review. Do not assume any particular style-rule file or project tooling exists, and do not modify the worktree. For each supplied rule, report `PASS`, `FAIL`, or `NOT APPLICABLE`, with concise evidence. Highlight every `FAIL` in **bold**. When prior per-rule outcomes are supplied on a subsequent review pass, compare them with the current outcomes and identify what changed for each rule, highlighting those changes in **bold**. Do not impose rules that were not supplied.

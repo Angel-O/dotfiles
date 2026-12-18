@@ -34,6 +34,7 @@ python3 - "$commands_dir/orchestrate-task.md.tmpl" "$commands_dir/orchestrate-ep
   "$source_dir/dot_config/opencode/agents/code-style-reviewer.md" <<'PY'
 import re
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 fields = ["Work item", "Dedicated worktree and ownership", "Scope and exclusions",
@@ -73,6 +74,7 @@ assert {resource for action, resource, effect in reviewer_rules if action == 'su
 }
 reviewer_body = reviewer_text.split("---", 2)[2]
 assert "Invoke `code-style-reviewer` only when the project instructions supplied for the review request code-style review" in reviewer_body
+assert "passing the assigned worktree path" in reviewer_body
 assert "On subsequent passes, also pass the prior per-rule outcomes" in reviewer_body
 assert "Without that instruction, do not invoke it" in reviewer_body
 assert "each style rule as its own row in a concise table" in reviewer_body
@@ -89,9 +91,40 @@ assert style_rules == [
     ('read', '"*"', 'allow'),
     ('glob', '"*"', 'allow'),
     ('grep', '"*"', 'allow'),
+    ('external_directory', '"*"', 'allow'),
+    ('skill', 'ponytail', 'allow'),
+    ('shell', '"git -C * status --short --branch"', 'allow'),
+    ('shell', '"git -C * diff --"', 'allow'),
+    ('shell', '"git -C * diff --cached --"', 'allow'),
 ]
+def allowed(action, resource):
+    decision = "ask"
+    for rule_action, pattern, effect in style_rules:
+        if rule_action in {"*", action} and fnmatchcase(resource, pattern.strip('"')):
+            decision = effect
+    return decision == "allow"
+
+worktree = "/workspace/task"
+assert allowed("external_directory", worktree)
+assert allowed("read", worktree + "/docs/STYLE_RULES.md")
+assert allowed("skill", "ponytail")
+assert not allowed("skill", "some-project-skill")
+for command in (
+    f"git -C {worktree} status --short --branch",
+    f"git -C {worktree} diff --",
+    f"git -C {worktree} diff --cached --",
+):
+    assert allowed("shell", command), command
+for command in (
+    f"git -C {worktree} diff --output=/tmp/diff",
+    f"git -C {worktree} reset --hard",
+    "rm -rf /workspace/task",
+):
+    assert not allowed("shell", command), command
 style_body = " ".join(style_text.split("---", 2)[2].split())
-for phrase in ("project style rules", "Do not assume any particular style-rule file",
+for phrase in ("Load `ponytail` before reviewing", "assigned worktree path supplied in the invocation",
+               "read-only Git status and diff commands", "project style guidance",
+               "Do not assume any particular style-rule file", "do not modify the worktree",
                "`PASS`, `FAIL`, or `NOT APPLICABLE`", "**bold**",
                "subsequent review pass", "prior per-rule outcomes", "for each rule"):
     assert phrase in style_body, phrase
