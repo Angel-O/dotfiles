@@ -288,6 +288,7 @@ expected = {
     "reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_REVIEWER}"},
     "test-scope-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_TEST_SCOPE_REVIEWER}"},
     "scope-complexity-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_REVIEWER}"},
+    "code-style-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_CODE_STYLE_REVIEWER}"},
 }
 assert set(portable["agents"]) == set(expected)
 for name, config in expected.items():
@@ -497,6 +498,7 @@ contracts = {
         ("skill", '"*"', "allow"),
         ("skill", "terminal-mermaid", "deny"),
         ("subagent", "scope-complexity-reviewer", "allow"),
+        ("subagent", "code-style-reviewer", "allow"),
     ]),
     "test-scope-reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),

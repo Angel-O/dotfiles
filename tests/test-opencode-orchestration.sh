@@ -30,7 +30,8 @@ python3 - "$commands_dir/orchestrate-task.md.tmpl" "$commands_dir/orchestrate-ep
   "$source_dir/dot_config/opencode/agents/worker.md.tmpl" \
   "$source_dir/dot_config/opencode/agents/test-scope-reviewer.md" \
   "$source_dir/dot_config/opencode/agents/reviewer.md" \
-  "$source_dir/dot_config/opencode/agents/scope-complexity-reviewer.md" <<'PY'
+  "$source_dir/dot_config/opencode/agents/scope-complexity-reviewer.md" \
+  "$source_dir/dot_config/opencode/agents/code-style-reviewer.md" <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -67,7 +68,33 @@ reviewer_rules = re.findall(
     r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
     reviewer_text.split("---", 2)[1], re.MULTILINE
 )
-assert ('subagent', 'scope-complexity-reviewer', 'allow') in reviewer_rules
+assert {resource for action, resource, effect in reviewer_rules if action == 'subagent' and effect == 'allow'} == {
+    'scope-complexity-reviewer', 'code-style-reviewer'
+}
+reviewer_body = reviewer_text.split("---", 2)[2]
+assert "Invoke `code-style-reviewer` only when the project instructions supplied for the review request code-style review" in reviewer_body
+assert "On subsequent passes, also pass the prior per-rule outcomes" in reviewer_body
+assert "Without that instruction, do not invoke it" in reviewer_body
+assert "each style rule as its own row in a concise table" in reviewer_body
+assert "each rule's changes **bold**" in reviewer_body
+assert "`FAIL` results" in reviewer_body
+style_text = Path(sys.argv[7]).read_text()
+style_frontmatter = style_text.split("---", 2)[1]
+assert "mode: subagent" in style_frontmatter
+style_rules = re.findall(
+    r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$', style_frontmatter, re.MULTILINE
+)
+assert style_rules == [
+    ('"*"', '"*"', 'deny'),
+    ('read', '"*"', 'allow'),
+    ('glob', '"*"', 'allow'),
+    ('grep', '"*"', 'allow'),
+]
+style_body = " ".join(style_text.split("---", 2)[2].split())
+for phrase in ("project style rules", "Do not assume any particular style-rule file",
+               "`PASS`, `FAIL`, or `NOT APPLICABLE`", "**bold**",
+               "subsequent review pass", "prior per-rule outcomes", "for each rule"):
+    assert phrase in style_body, phrase
 gate_text = Path(sys.argv[6]).read_text()
 gate_rules = re.findall(
     r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
@@ -113,12 +140,27 @@ apply_fixture() {
 mkdir -p "$root/personal/home/.config/opencode/agents"
 printf '%s\n' 'obsolete installed planner' >"$root/personal/home/.config/opencode/agents/planner.md"
 apply_fixture personal
+python3 - "$root/personal/home/.config/opencode/agents/reviewer.md" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+reviewer = Path(sys.argv[1]).read_text().split("---", 2)[1]
+reviewer_permissions = re.findall(
+    r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$', reviewer, re.MULTILINE
+)
+assert {resource for action, resource, effect in reviewer_permissions
+        if action == "subagent" and effect == "allow"} == {
+    "scope-complexity-reviewer", "code-style-reviewer"
+}
+PY
 test -f "$root/personal/home/.config/opencode/commands/orchestrate-task.md"
 test -f "$root/personal/home/.config/opencode/commands/dry-code.md"
 test ! -e "$root/personal/home/.config/opencode/commands/refactoring.md"
 ! grep -Eq '^agent:' "$root/personal/home/.config/opencode/commands/dry-code.md"
 test -f "$root/personal/home/.config/opencode/agents/test-scope-reviewer.md"
 test -f "$root/personal/home/.config/opencode/agents/scope-complexity-reviewer.md"
+test -f "$root/personal/home/.config/opencode/agents/code-style-reviewer.md"
 test ! -e "$root/personal/home/.config/opencode/commands/orchestrate-epic.md"
 test ! -e "$root/personal/home/.config/opencode/agents/planner.md"
 test ! -e "$root/personal/home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
