@@ -104,7 +104,7 @@ def allowed(action, resource):
             decision = effect
     return decision == "allow"
 
-worktree = "/Users/worker/worktrees/task"
+worktree = "/workspace/task"
 assert allowed("external_directory", worktree)
 assert allowed("read", worktree + "/docs/STYLE_RULES.md")
 assert allowed("skill", "ponytail")
@@ -118,7 +118,7 @@ for command in (
 for command in (
     f"git -C {worktree} diff --output=/tmp/diff",
     f"git -C {worktree} reset --hard",
-    "rm -rf /Users/worker/worktrees/task",
+    "rm -rf /workspace/task",
 ):
     assert not allowed("shell", command), command
 style_body = " ".join(style_text.split("---", 2)[2].split())
