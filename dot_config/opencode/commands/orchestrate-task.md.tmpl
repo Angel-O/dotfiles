@@ -5,7 +5,7 @@ agent: orchestrator
 
 Orchestrate this request using the custom agent lifecycle: `$ARGUMENTS`.
 
-Treat this as exactly one concrete task, bug, feature, or chore; do not accept an epic or coordinate a dependency wave.
+Treat this as exactly one concrete task, bug, feature, or chore; do not accept an epic or coordinate a dependency wave. Before preparing a worker contract or delivery environment, match the commissioned outcome to the existing role: read-only evidence gathering uses `investigator`, independent assessment of supplied work uses `reviewer`, user-selected design/decomposition uses `architect`, authorized changes use `worker`, and supplied repository-wide checks use `integration`. A task record, report deliverable, or lack of code changes does not by itself justify a worker. For read-only investigation, route to `investigator` and return its bounded findings; for independent assessment of supplied work, route to `reviewer` and return its static assessment. Neither case prepares a worker lane, delivery worktree, or integration state. The worker-prompt, protected-delivery, paired-review, and delivery instructions below apply only to authorized change work; preserve the existing specialist invocation owners.
 
 Load the `herdr` skill. For a private Bead argument, also load the `beads-hub` skill and follow its contract. Load `write-bead` only when creating or materially updating a Bead description. Require every implementation, design, or review delegate to load `ponytail` in its own session.
 
