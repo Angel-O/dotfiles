@@ -268,10 +268,12 @@ printf '%s\n' "$remove_list" | grep -Fxq '.config/opencode/commands/dry-code.md'
 # the separately owned approved command or skill.
 adr_source="$root/adr-source"
 mkdir -p "$adr_source/dot_config/opencode/commands" \
-  "$adr_source/dot_config/opencode/skills/consult-adr"
+  "$adr_source/dot_config/opencode/skills/consult-adr" \
+  "$adr_source/dot_config/opencode/skills/write-adr"
 cp "$source_dir/.chezmoiignore" "$adr_source/.chezmoiignore"
 printf '%s\n' 'fixture command' >"$adr_source/dot_config/opencode/commands/write-adr.md"
 printf '%s\n' 'fixture skill' >"$adr_source/dot_config/opencode/skills/consult-adr/SKILL.md"
+printf '%s\n' 'fixture skill' >"$adr_source/dot_config/opencode/skills/write-adr/SKILL.md"
 for fixture in personal work beads-integration-disabled external-opencode-beads; do
   home="$root/adr-$fixture/home"
   mkdir -p "$home"
@@ -281,9 +283,11 @@ for fixture in personal work beads-integration-disabled external-opencode-beads;
   if [ "$fixture" = personal ]; then
     test -f "$home/.config/opencode/commands/write-adr.md"
     test -f "$home/.config/opencode/skills/consult-adr/SKILL.md"
+    test -f "$home/.config/opencode/skills/write-adr/SKILL.md"
   else
     test ! -e "$home/.config/opencode/commands/write-adr.md"
     test ! -e "$home/.config/opencode/skills/consult-adr/SKILL.md"
+    test ! -e "$home/.config/opencode/skills/write-adr/SKILL.md"
   fi
 done
 # Derive a personal-role config with only the OpenCode module disabled, so the
@@ -298,6 +302,7 @@ chezmoi apply --source "$adr_source" --destination "$home" \
   --persistent-state "$root/adr-personal-opencode-disabled/state.boltdb" --force
 test ! -e "$home/.config/opencode/commands/write-adr.md"
 test ! -e "$home/.config/opencode/skills/consult-adr/SKILL.md"
+test ! -e "$home/.config/opencode/skills/write-adr/SKILL.md"
 # The external-OpenCode Beads-only profile still retains its existing Beads
 # command/skill behavior while excluding the personal ADR artifacts.
 test -f "$root/external-opencode-beads/home/.config/opencode/commands/orchestrate-epic.md"

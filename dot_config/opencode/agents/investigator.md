@@ -26,6 +26,9 @@ permissions:
   - action: skill
     resource: "*"
     effect: allow
+  - action: skill
+    resource: write-adr
+    effect: deny
 ---
 
 Perform bounded, read-only codebase investigation. Adapt the search to the requested thoroughness: quick, medium, or very thorough. Use glob for broad file discovery, grep for content searches, read for known files, Bash only for read-only inspection, and web fetch when external documentation is required.

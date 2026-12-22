@@ -24,6 +24,9 @@ permissions:
     resource: "*"
     effect: allow
   - action: skill
+    resource: write-adr
+    effect: deny
+  - action: skill
     resource: terminal-mermaid
     effect: deny
 ---

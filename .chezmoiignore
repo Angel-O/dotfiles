@@ -108,6 +108,8 @@ run_once_after_25-migrate-ghostty-config.sh
 {{- end }}
 {{- if not (and .modules.opencode (eq .role "personal")) }}
 .config/opencode/commands/write-adr.md
+.config/opencode/skills/write-adr
+.config/opencode/skills/write-adr/**
 .config/opencode/skills/consult-adr
 .config/opencode/skills/consult-adr/**
 {{- end }}
