@@ -43,6 +43,34 @@ assert text.count("  - action: orchestration_tracking\n    resource: \"*\"\n    
 assert "  - action: tool\n" not in frontmatter
 PY
 
+python3 - "$source_dir/dot_config/opencode/agents" <<'PY'
+import fnmatch
+import re
+import sys
+from pathlib import Path
+
+agents = Path(sys.argv[1])
+for path in agents.glob("*.md*"):
+    text = path.read_text()
+    frontmatter = text.split("---", 2)[1]
+    rules = [
+        tuple(value.strip('"') for value in match.groups())
+        for match in re.finditer(
+            r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
+            frontmatter.split("permissions:", 1)[1],
+            re.MULTILINE,
+        )
+    ]
+    matches = [
+        effect
+        for action, resource, effect in rules
+        if fnmatch.fnmatchcase("skill", action)
+        and fnmatch.fnmatchcase("write-adr", resource)
+    ]
+    allowed = matches[-1] == "allow" if matches else False
+    assert allowed == (path.name == "orchestrator.md.tmpl"), (path.name, matches)
+PY
+
 python3 - "$source_dir/dot_config/opencode/agents/architect.md.tmpl" <<'PY'
 import re
 import sys
