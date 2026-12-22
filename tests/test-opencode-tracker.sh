@@ -171,7 +171,7 @@ assert "exactly one concrete task, bug, feature, or chore" in task_command
 assert "wbd claim <bead-id> --json" in task_command
 assert "that exact Bead" in task_command
 assert "worker worktree <worker-name> <absolute-delivery-worktree-path>" in task_command
-task_bead_dispatch = branch(task_command, "For an explicitly supplied concrete Bead", "After worker handoff")
+task_bead_dispatch = branch(task_command, "For an explicitly supplied concrete Bead", "## Before launch: agree scope, size, and validation")
 assert "wbd claim <bead-id> --json" in task_bead_dispatch
 assert task_bead_dispatch.index("wbd claim <bead-id> --json") < task_bead_dispatch.index('herdr agent prompt <worker-name> "<contract>" --wait')
 assert "For an epic, treat the epic as a coordination container and never assign its implementation directly to a worker." in command

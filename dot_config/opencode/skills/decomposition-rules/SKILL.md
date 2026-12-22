@@ -23,6 +23,18 @@ No intermediate execution wave is required to compile, be complete, or be indepe
 | DEC-04 Bounded enabling work | When enabling work is proposed | Identify the specific downstream outcome enabled and a verifiable acceptance result for the enabling capability. | Enabling work is broad, speculative, or has no concrete downstream need or verifiable result. |
 | DEC-05 Genuine prerequisites and compatible boundaries | Every proposed dependency and shared boundary | Identify the concrete prerequisite output and explain why the dependent task cannot implement or validate without it; show compatible ownership and interfaces. | An ordering preference is represented as a blocker, or ownership/interfaces conflict or leave a required handoff undefined. |
 
+## Architecture-proposal justification (PJ)
+
+For architecture proposals only, the existing reviewer assesses these PJ rules in the same review as DEC, with separate evidence-backed `PASS`, `FAIL`, or justified `N/A` conclusions. PJ establishes whether proposed work is necessary; DEC assesses the quality and boundaries of executable decomposition. Neither conclusion substitutes for the other. The architect remains accountable for proposal accuracy and justification; the reviewer owns independent findings; the orchestrator owns scope enforcement and launch readiness. Ordinary standalone tasks do not require PJ or architecture review.
+
+| Rule | Evidence required | Failure condition |
+| --- | --- | --- |
+| PJ-01 Baseline, requirement, and shortfall | State current behavior and the approved requested outcome/requirement, then provide source-backed evidence of the gap—or that no gap exists. Mark already-satisfied behavior as no-change. | Baseline, requirement, or the conclusion about whether a shortfall exists is missing, unsupported, or contradicted. |
+| PJ-02 Necessary bounded delta | Connect the evidenced shortfall to the smallest sufficient change; state preserved behavior and exclusions, and separate ancillary observations from this proposal. A supported no-change disposition may be `N/A`. | The delta does not address the shortfall, is not shown necessary, or includes unrelated work. |
+| PJ-03 Accountable disposition | The architect owns the justification and records PASS/FAIL/justified N/A with evidence. Unsupported claims are corrected or withdrawn; unresolved or contradictory intent returns to the user without invented precedence. Withdrawal stops that proposal from publication or launch. | Accountability is transferred, missing evidence is treated as `N/A`/`PASS`, unresolved intent is guessed, or withdrawn work advances. |
+
+A report-quality PASS, DEC PASS, or agreement with recommendations does not prove necessity. Missing necessity evidence is not N/A or PASS. Failed or inconclusive PJ blocks publication of the affected proposal until corrected; it does not create another judge or review call. Existing DEC-01–05 rules and their applicability remain unchanged.
+
 ## Illustrative examples
 
 These examples are not exhaustive and assume the stated scope is approved. A passing example illustrates only its named rule; it does not approve the whole proposal. Target the smallest coherent acceptance boundary, not the smallest code change. Do not prescribe task counts, time, or lines of code, or fragment work mechanically.

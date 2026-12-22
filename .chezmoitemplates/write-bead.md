@@ -46,13 +46,16 @@ Do not hand a completed investigation back to the worker as an open diagnostic t
 
 ### Epic
 
+Use these six substantive headings in this exact order for new epics:
+
 1. `## Problem` — current situation, who is affected and why it needs attention. Do not list future goals here.
 2. `## High level goals` — bullet-list intended initiative outcomes, not implementation activities or a child-task list. Record each outcome once, here.
 3. `## Scope and boundaries` — use labelled bullet groups: **In scope** (included capabilities/areas), **Out of scope** (explicit exclusions), and **Boundaries** (where responsibility starts/stops and interfaces with adjacent work). Do not repeat goals or technical/product restrictions.
-4. `## High level approach` — intended strategy, not detailed implementation instructions. Shell epics may leave this for architect refinement.
-5. `## Decisions and constraints` — settled decisions, technical/product restrictions and unresolved questions requiring refinement. Distinguish approved decisions from proposals.
+4. `## High level approach` — intended strategy, not detailed implementation instructions. Shell epics may leave this for architect refinement. Optional procedures for verifying shared epic outcomes belong here, distinct from the acceptance conditions.
+5. `## Acceptance criteria` — explicit, sequentially identified and independently assessable outcome conditions using the AC rules below.
+6. `## Decisions and constraints` — settled decisions, technical/product restrictions and unresolved questions requiring refinement. Distinguish approved decisions from proposals.
 
-Shell epics may explicitly mark unknown information for refinement. Epics do not require a `Validation` section and do not prescribe children's testing methodologies.
+Shell epics may explicitly mark unknown information for refinement. Epics do not require a `Validation` section or prescribe children's testing methodologies.
 
 ## Acceptance criteria
 
@@ -62,7 +65,7 @@ Use a bullet list with sequential identifiers: `- AC1: …`, `- AC2: …`. Never
 - Cover the intended outcome, required implementation constraints and relevant compatibility behavior.
 - Be specific: name the behavior and conditions; avoid “works correctly,” “meaningful improvement” or similar claims without a pass condition.
 - Include quantitative thresholds when needed to judge success; agree missing targets rather than inventing them.
-- Do not use investigation activities, implementation steps or test commands as acceptance criteria. Put verification procedures in `Validation`.
+- Do not use investigation activities, implementation steps or test commands as acceptance criteria. Put verification procedures in `High level approach` for epic outcomes, or `Validation` for concrete Beads.
 
 ## Validation
 
