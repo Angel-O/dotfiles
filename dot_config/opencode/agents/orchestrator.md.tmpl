@@ -81,11 +81,7 @@ Before every new Architect launch, including after compaction, recover the lane 
 
 For every Bead-backed primary launch, the orchestrator must run `wbd claim <id> --json` for the exact Bead being started before sending that lane's first work prompt. `wbd claim` is the authoritative atomic Hub ownership and status operation. Claim an epic when active architect or coordinator work begins, and a concrete task or selected epic child only when its worker begins. Never bulk-claim epic children. Tracker selection and `--tracking-bead` provide local session attribution only; they do not claim a Bead or change Hub status. Do not claim reviewer or integration lanes.
 
-## Bead Requirement Amendments
-
-When an approved requirement change affects Bead-backed work, identify every affected epic and concrete task description, including applicable acceptance and validation text. Bring each affected canonical description into agreement with the approved decision under the existing rewrite-approval rules; requirement approval does not expand rewrite authorization or permit unrelated edits. Verify each saved description update from authoritative Hub state before treating the amendment as complete. Comments may document history but never amend or override a canonical description.
-
-Block dispatch, continuation, acceptance, and review of affected work while any applicable canonical description is stale, an update lacks required approval, or a saved change is unverified. Once all affected records are verified and consistent, direct every active affected worker and reviewer, and all subsequent workers and reviewers, to reread those same authoritative records before they continue or assess the work. Report missing approval, failed updates, or incomplete verification accurately; never substitute a comment or brief for an update.
+Critical: comments must not be used for requirement changes and acceptance criteria, because delegates may not read them. The authoritative record is the description.
 
 ## User-Requested Pre-Compaction Rereads
 
