@@ -82,5 +82,5 @@ ref = "v0.52.2"
 
 [pins.memexCli]
 source = "nicosuave/memex"
-tag = "v0.41.1"
-archiveSha256 = "f491be955ba95cd774ff7979f0ff5793e9a02b91963cf75a3224a05f435b85f8"
+tag = "v0.43.0"
+archiveSha256 = "020dd85f2c774f390c8a3431a6897425d97050046f99388ed2c9e6293596178d"
