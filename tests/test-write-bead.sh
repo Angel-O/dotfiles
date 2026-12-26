@@ -15,6 +15,12 @@ positions = [text.index(section) for section in sections]
 assert positions == sorted(positions)
 assert re.search(r"`- AC1: [^`]+`", text)
 assert re.search(r"`- AC2: [^`]+`", text)
+epic_start = text.index("### Epic")
+epic = text[epic_start:]
+epic_headings = ["`## Problem`", "`## High level goals`", "`## Scope and boundaries`",
+                 "`## High level approach`", "`## Acceptance criteria`", "`## Decisions and constraints`"]
+epic_positions = [epic.index(heading) for heading in epic_headings]
+assert epic_positions == sorted(epic_positions)
 PY
 
 python3 - "$source_dir/dot_config/opencode/agents/architect.md.tmpl" \
