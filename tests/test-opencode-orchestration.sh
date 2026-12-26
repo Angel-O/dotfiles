@@ -344,4 +344,28 @@ PY
 grep -Fq 'Act as the primary delivery controller.' "$root/personal-orchestrator.md"
 grep -Fq 'Design large cross-service or cross-area initiatives without implementing them.' \
   "$root/personal-architect.md"
+python3 - "$root/personal-orchestrator.md" <<'PY'
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text()
+lines = text.splitlines()
+
+def has_line(*fragments):
+    return any(all(fragment.lower() in line.lower() for fragment in fragments) for line in lines)
+
+assert has_line("prefer a fresh worker", "self-contained assignments", "regardless of assignment size", "context pressure")
+assert has_line("continuity-sensitive follow-ups", "size the upcoming assignment", "small/medium/large", "consequential unknowns")
+assert has_line("opencode api get /api/experimental/session/{sessionid}/context/usage")
+assert has_line("use", ".data.window.measured", ".data.window.limit")
+assert ".data.window.used" not in text and "compactiontrigger" in text.lower()
+assert has_line("at or below 55%", "prefer reuse", "any size")
+assert has_line("above 55%", "reuse only for small", "fresh for medium or large")
+assert has_line("55%", "only context-pressure policy threshold")
+assert has_line("usage is unavailable", "not treat that as evidence of capacity")
+assert has_line("leave compaction to opencode")
+assert has_line("binding agreements", "active worktree ownership", "non-overlap", "paired correction/review cycle")
+assert has_line("never authorizes a competing replacement worker")
+assert has_line("for non-worker delegates", "reuse existing suitable delegates", "corrections", "closely related same-scope follow-ups")
+PY
 echo 'orchestration interfaces and installation boundaries: PASS'
