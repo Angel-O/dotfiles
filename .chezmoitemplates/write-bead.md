@@ -5,6 +5,10 @@ description: Use ONLY when creating or materially updating a Bead description; d
 
 # Write Bead
 
+## Beads as authoritative memory
+
+The Bead description is the persistent, authoritative source of truth throughout the work, and must remain current. Successful updates alone do not establish fidelity to the conversation: delegates may not have the original conversation, and omissions or weakened agreements compound through delegation, corrections, recovery and compaction. Keep established facts, agreements, acceptance criteria, implementation decisions and constraints current. Prevent delegation drift by keeping the complete applicable contract recoverable from the Bead and its parent without reconstructing intent from history or rewritten briefs. Fidelity takes precedence over concision.
+
 Write concise worker contracts, not conversation summaries. Follow `beads-hub` for record operations and context policy.
 
 ## Choose the record
@@ -18,39 +22,40 @@ Workers may choose local coding details. They must not have to rediscover the ro
 
 ## Required structures
 
-Use the template for the record type below. Headings are exact and ordered; the text beside each heading defines its content. Keep entries brief and prefer bullets. Never invent facts or approval.
+Use the template for the record type below. Headings are exact and ordered; the text beside each heading defines its content. Keep entries brief and prefer bullets. Never invent facts or approval. Label established facts distinctly as `Facts`; keep observable outcomes in `Acceptance criteria`; record binding implementation choices as sequential `D1`, `D2`, … entries when any exist; and identify applicable restrictions, prerequisites and approvals separately as `Constraints`. Proposals and unresolved choices must be labeled as such, not presented as facts or decisions.
 
-Reference shared epic context and approved architecture rather than copying them, while keeping each concrete child independently actionable. Carry established findings and decisions into the contract; resolve essential scope/design decisions before creating concrete work.
+Reference shared epic context and approved architecture rather than copying them, while keeping each concrete child independently actionable. Preserve material examples, qualifications, rationale and rejected alternatives when needed to retain meaning; keep proposals and unresolved choices distinct from facts and decisions. Record actual deferrals and known ownership; never infer an assignment or owner from a deferral. Carry established findings and binding decisions into the contract, but do not invent design work. At initial scoping, ask once whether the user wants implementation decisions frozen into this Bead. Surface already-discussed candidate decisions for confirmation; do not make the user reconstruct them. Record the answer. If the user leaves implementation open, keep only essential scope and outcome requirements. Amendments, corrections, decomposition and recovery preserve that recorded choice without repeating the question; a later explicit user direction is honored.
 
 ### Task / feature / chore
 
-1. `## Problem and desired outcome` — current problem and intended result.
+1. `## Problem and desired outcome` — distinct `Facts` and desired result; identify proposals or open choices as such.
 2. `## User stories` — write stories as “As a [user], I want [capability], so that [benefit],” not separate answers about who, what and why.
 3. `## Scope and non-goals` — included changes and explicit exclusions.
-4. `## Implementation approach` — bounded technical direction, affected areas and existing patterns to reuse. Leave local coding details to the worker; a simple change may need only one bullet.
+4. `## Implementation approach` — state the established cause, scope bounds, known constraints, affected areas and executable readiness. Record prescribed technical choices only when established; otherwise leave design and local coding choices open to the worker without inventing them. A simple outcome-only change may need only one bullet.
 5. `## Acceptance criteria` — explicit completion conditions using the AC rules below.
-6. `## Decisions and constraints` — settled decisions, applicable restrictions, prerequisites and actual approval requirements/status.
+6. `## Decisions and constraints` — numbered binding decisions (`D1`, `D2`, …) when present, plus separately labeled `Constraints` for restrictions, prerequisites and actual approval requirements/status. Keep open choices distinct.
 7. `## Validation` — how the ACs will be established, using the validation rules below.
 
 ### Bug
 
-1. `## Problem and desired outcome` — labelled bullets for **Expected behavior**, **Actual behavior** and **Root cause**. Add reproduction details or evidence references only where useful; a source-code-based root-cause explanation can be sufficient.
+1. `## Problem and desired outcome` — distinct `Facts` with labelled **Expected behavior**, **Actual behavior** and **Root cause**. Add reproduction details or evidence references only where useful; a source-code-based root-cause explanation can be sufficient.
 2. `## User stories` — write stories as “As a [user], I want [restored behavior], so that [benefit],” not separate answers about who, what and why.
 3. `## Scope and non-goals` — included fixes and explicit exclusions.
-4. `## Implementation approach` — targeted fix addressing the established cause, affected paths and relevant invalidation/compatibility requirements. Leave local coding details to the worker, not the fundamental fix direction.
+4. `## Implementation approach` — identify the established cause, bounded fix scope, affected paths and relevant invalidation/compatibility requirements so the work is executable. Prescribe technical choices only when established; leave unspecified implementation decisions open rather than inventing a fix design.
 5. `## Acceptance criteria` — explicit completion conditions for the fix and relevant preserved behavior, using the AC rules below.
-6. `## Decisions and constraints` — settled decisions, applicable restrictions, prerequisites and actual approval requirements/status.
+6. `## Decisions and constraints` — numbered binding decisions (`D1`, `D2`, …) when present, plus separately labeled `Constraints` for restrictions, prerequisites and actual approval requirements/status. Keep open choices distinct.
 7. `## Validation` — regression checks and, where relevant, comparable before/after measurements, using the validation rules below.
 
 Do not hand a completed investigation back to the worker as an open diagnostic task. If root cause or fix scope remains unresolved, use the todo gate.
 
 ### Epic
 
-1. `## Problem` — current situation, who is affected and why it needs attention. Do not list future goals here.
+1. `## Problem` — distinct `Facts` about the current situation, who is affected and why it needs attention. Do not list future goals here.
 2. `## High level goals` — bullet-list intended initiative outcomes, not implementation activities or a child-task list. Record each outcome once, here.
 3. `## Scope and boundaries` — use labelled bullet groups: **In scope** (included capabilities/areas), **Out of scope** (explicit exclusions), and **Boundaries** (where responsibility starts/stops and interfaces with adjacent work). Do not repeat goals or technical/product restrictions.
 4. `## High level approach` — intended strategy, not detailed implementation instructions. Shell epics may leave this for architect refinement.
-5. `## Decisions and constraints` — settled decisions, technical/product restrictions and unresolved questions requiring refinement. Distinguish approved decisions from proposals.
+5. `## Acceptance criteria` — explicit, independently assessable epic outcomes using the AC rules below.
+6. `## Decisions and constraints` — numbered binding decisions (`D1`, `D2`, …) when present, plus separately labeled `Constraints` for restrictions, prerequisites and actual approval requirements/status. Keep proposals and open choices distinct.
 
 Shell epics may explicitly mark unknown information for refinement. Epics do not require a `Validation` section and do not prescribe children's testing methodologies.
 
