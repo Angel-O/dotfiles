@@ -22,7 +22,7 @@ ref = "811b9143c214bc96e09a0956aaafb0b0264d14d8"
 
 [pins.openCodePlugins]
 quota = "6.7.0"
-plannotator = "0.29.53"
+plannotator = "0.29.56"
 handoff = "0.7.0"
 warp = "0.2.0"
 
