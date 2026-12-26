@@ -5,6 +5,10 @@ description: Use ONLY when creating or materially updating a Bead description; d
 
 # Write Bead
 
+## Beads as authoritative memory
+
+The Bead description is the persistent, authoritative source of truth throughout the work, and must remain current. Successful updates alone do not establish fidelity to the conversation: delegates may not have the original conversation, and omissions or weakened agreements compound through delegation, corrections, recovery and compaction. Keep established facts, agreements, acceptance criteria, implementation decisions and constraints current. Prevent delegation drift by keeping the complete applicable contract recoverable from the Bead and its parent without reconstructing intent from history or rewritten briefs. Fidelity takes precedence over concision.
+
 Write concise worker contracts, not conversation summaries. Follow `beads-hub` for record operations and context policy.
 
 ## Choose the record
