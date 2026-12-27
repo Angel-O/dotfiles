@@ -41,7 +41,7 @@ ref = "v0.1.2"
 
 [pins.herdrPlugins.memex]
 source = "nicosuave/memex"
-ref = "v0.43.0"
+ref = "v0.43.5"
 
 [pins.herdrPlugins.blink]
 source = "dartyuhov/herdr-blink"
@@ -50,7 +50,7 @@ ref = "189b0a75a7dfb86383cd746ab6627d1abba0ce11"
 [pins.herdrPlugins.annotate]
 source = "plannotator/herdr-annotate"
 branch = "main"
-ref = "facf8c22272c03eacc9bf85d1b098a83da457d66"
+ref = "43edf20c7adfc1e1cb716790cd935002ec9c4c4a"
 
 [pins.herdrPlugins.labels]
 source = "Angel-O/herdr-labels"
