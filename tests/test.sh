@@ -537,6 +537,7 @@ contracts = {
         ('"*"', '"*"', "deny"),
         ("shell", '"*"', "deny"),
         ("shell", '"wbd show * --json"', "allow"),
+        ("shell", '"read-bead *"', "allow"),
         ("shell", '"wbd show * --json --expand-dependencies"', "allow"),
         ("shell", '"wbd epic child-closure * --json"', "allow"),
         ("shell", '"wbd comments * --json"', "allow"),
