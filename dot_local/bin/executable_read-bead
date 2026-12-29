@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Conditionally deliver a live Bead description once per OpenCode session."""
+"""Conditionally deliver live Bead specifications and metadata."""
 
+import base64
 import hashlib
 import json
 import os
@@ -10,115 +11,287 @@ import subprocess
 import sys
 import tempfile
 
-
 UNCHANGED = (
     "Unchanged — reuse only if the full specification is still in context; "
-    "after compaction or context loss, rerun with --force."
+    "after compaction or context loss, rerun with --force.\n"
 )
+USAGE = "usage: read-bead <id> [--metadata] [--force] [--expand-dependencies] [--page N --version TOKEN]"
+BYTE_LIMIT = 24000
+LINE_LIMIT = 500
 
 
-def key(value):
+def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def main():
-    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--force"):
-        print("usage: read-bead <id> [--force]", file=sys.stderr)
-        return 2
+def chunks(text):
+    pages, page, size, lines = [], [], 0, 0
+    for character in text:
+        encoded = character.encode("utf-8")
+        if page and (size + len(encoded) > BYTE_LIMIT or (character == "\n" and lines == LINE_LIMIT)):
+            pages.append("".join(page))
+            page, size, lines = [], 0, 0
+        page.append(character)
+        size += len(encoded)
+        lines += character == "\n"
+    if page or not pages:
+        pages.append("".join(page))
+    return pages
 
-    record_id = sys.argv[1]
-    force = len(sys.argv) == 3
-    result = subprocess.run(
-        ["wbd", "show", record_id, "--json"], capture_output=True, text=True
-    )
-    if result.returncode:
-        sys.stderr.write(result.stderr or f"wbd show failed with status {result.returncode}\n")
-        return result.returncode or 1
+
+def state_path(record_id):
+    session = os.environ.get("OPENCODE_SESSION_ID")
+    if not session:
+        return None, None
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    return session, state_home / "opencode/bead-reads" / digest(session) / f"{digest(record_id)}.json"
+
+
+def check_private(path, create=False):
+    for directory in (path.parent.parent, path.parent):
+        try:
+            info = directory.lstat()
+        except NotADirectoryError:
+            return False
+        except FileNotFoundError:
+            if not create:
+                return False
+            try:
+                directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                info = directory.lstat()
+            except NotADirectoryError:
+                return False
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise OSError("receipt directory is not private")
     try:
-        records = json.loads(result.stdout)
-        if isinstance(records, list):
-            if len(records) != 1:
-                raise ValueError("expected one Bead")
-            record = records[0]
+        info = path.lstat()
+    except NotADirectoryError:
+        return False
+    except FileNotFoundError:
+        return create
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise OSError("receipt is not private")
+    return True
+
+
+def load_state(path):
+    if path is None or not check_private(path):
+        return None
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError, ValueError, UnicodeError):
+        return None
+    except OSError:
+        raise OSError("receipt cannot be verified") from None
+    if not isinstance(state, dict):
+        raise OSError("receipt cannot be verified")
+    return state
+
+
+def save_state(path, state):
+    if path is None:
+        return False
+    temporary = None
+    try:
+        if not check_private(path, create=True):
+            return False
+        fd, temporary = tempfile.mkstemp(dir=path.parent)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump(state, output, separators=(",", ":"))
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+        return True
+    except OSError:
+        return False
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def clear_state(path):
+    if path is None or not check_private(path):
+        return
+    path.unlink()
+
+
+def version_for(kind, record_id, metadata, expanded, description_hash, stream, count, page):
+    payload = json.dumps({
+        "kind": kind, "id": record_id, "metadata": metadata, "expanded": expanded,
+        "description": description_hash, "stream": digest(stream), "pages": count, "page": page,
+    }, sort_keys=True, separators=(",", ":"))
+    return base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=") + "." + digest(payload)
+
+
+def decode_version(token):
+    try:
+        encoded, signature = token.split(".", 1)
+        payload = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+        data = json.loads(payload)
+        if digest(payload) != signature or not isinstance(data, dict) or set(data) != {
+            "kind", "id", "metadata", "expanded", "description", "stream", "pages", "page"
+        }:
+            raise ValueError
+        if (data["kind"] not in {"full", "changed", "unchanged"}
+                or not isinstance(data["id"], str)
+                or type(data["metadata"]) is not bool or type(data["expanded"]) is not bool
+                or any(not isinstance(data[name], str) or len(data[name]) != 64 for name in ("description", "stream"))
+                or type(data["pages"]) is not int or data["pages"] < 2
+                or type(data["page"]) is not int or data["page"] < 2):
+            raise ValueError
+        return data
+    except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+        raise ValueError("malformed version") from None
+
+
+def continuation_command(record_id, metadata, expanded, page, version):
+    flags = (["--metadata"] if metadata else []) + (["--expand-dependencies"] if expanded else [])
+    return "read-bead " + " ".join([record_id, *flags, "--page", str(page), "--version", version])
+
+
+def main():
+    args = sys.argv[1:]
+    if args in (["--help"], ["-h"]):
+        print(USAGE)
+        return 0
+    if not args or args[0].startswith("-"):
+        print(USAGE, file=sys.stderr)
+        return 2
+    record_id, rest = args[0], args[1:]
+    metadata = force = expanded = False
+    page = version = None
+    i = 0
+    while i < len(rest):
+        flag = rest[i]
+        if flag in ("--metadata", "--force", "--expand-dependencies") and flag not in rest[:i]:
+            metadata |= flag == "--metadata"
+            force |= flag == "--force"
+            expanded |= flag == "--expand-dependencies"
+            i += 1
+        elif flag == "--page" and i + 1 < len(rest) and page is None:
+            raw_page = rest[i + 1]
+            if not raw_page.isdecimal() or str(int(raw_page)) != raw_page:
+                print(USAGE, file=sys.stderr)
+                return 2
+            page = int(raw_page)
+            i += 2
+        elif flag == "--version" and i + 1 < len(rest) and version is None:
+            version = rest[i + 1]
+            i += 2
         else:
-            record = records
+            print(USAGE, file=sys.stderr)
+            return 2
+    continuation = page is not None or version is not None
+    if (expanded and not metadata) or continuation != (page is not None and version is not None) or (continuation and (force or page < 2)):
+        print(USAGE, file=sys.stderr)
+        return 2
+    token = None
+    if continuation:
+        try:
+            token = decode_version(version)
+            if token["id"] != record_id or token["metadata"] != metadata or token["expanded"] != expanded or token["pages"] < page or token["page"] != page:
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            print("read-bead: invalid continuation; restart the initial invocation", file=sys.stderr)
+            return 1
+
+    command = ["wbd", "show", record_id, "--json"]
+    if expanded:
+        command.append("--expand-dependencies")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True)
+    except OSError as error:
+        print(f"read-bead: local lookup failure: {error}", file=sys.stderr)
+        return 1
+    if result.returncode:
+        sys.stderr.write(result.stderr or f"read-bead: Hub lookup failed ({result.returncode})\n")
+        return result.returncode if result.returncode > 0 else 1
+    try:
+        record = json.loads(result.stdout)
+        if isinstance(record, list):
+            if len(record) != 1:
+                raise ValueError("expected one Bead")
+            record = record[0]
         if not isinstance(record, dict) or record.get("id") != record_id:
             raise ValueError("response did not identify the requested Bead")
         description = record["description"]
         if not isinstance(description, str):
             raise ValueError("response has no usable description")
-    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
-        print(f"read-bead: unusable wbd response: {error}", file=sys.stderr)
+    except (ValueError, KeyError, TypeError) as error:
+        print(f"read-bead: unusable Hub response: {error}", file=sys.stderr)
         return 1
 
-    session = os.environ.get("OPENCODE_SESSION_ID")
-    receipt = None
-    digest = hashlib.sha256(description.encode("utf-8")).hexdigest()
-    if session:
-        state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-        receipt = (
-            state_home
-            / "opencode/bead-reads"
-            / key(session)
-            / f"{key(record_id)}.json"
-        )
-
-    changed = False
-    if receipt:
-        try:
-            file_info = receipt.lstat()
-            session_info = receipt.parent.lstat()
-            receipts_info = receipt.parent.parent.lstat()
-            owned_private = (
-                stat.S_ISREG(file_info.st_mode)
-                and stat.S_ISDIR(session_info.st_mode)
-                and stat.S_ISDIR(receipts_info.st_mode)
-                and all(info.st_uid == os.geteuid() and info.st_mode & 0o077 == 0
-                        for info in (file_info, session_info, receipts_info))
-            )
-            if not owned_private:
-                raise OSError("receipt is not private")
-            saved = json.loads(receipt.read_text(encoding="utf-8"))
-            prior = saved.get("sha256") if isinstance(saved, dict) and set(saved) == {"sha256"} else None
-            valid_digest = (
-                isinstance(prior, str)
-                and len(prior) == 64
-                and all(character in "0123456789abcdef" for character in prior)
-            )
-            if valid_digest and prior == digest and not force:
-                print(UNCHANGED)
-                return 0
-            changed = valid_digest and prior != digest
-        except (OSError, ValueError, TypeError):
-            pass
-
+    description_hash = digest(description)
+    session, receipt = state_path(record_id)
     try:
-        if changed:
-            sys.stdout.write("Description changed since the prior read.\n")
-        sys.stdout.write(description)
-        sys.stdout.flush()
-    except (BrokenPipeError, OSError):
-        return 1
+        state = load_state(receipt)
+        chain_valid = False
+        if continuation:
+            kind = token["kind"]
+            deliver = kind != "unchanged"
+            stream = (("Description changed since the prior read.\n" if kind == "changed" else "") + description) if deliver else UNCHANGED
+        else:
+            saved = state.get("sha256") if state and set(state) == {"sha256"} else None
+            valid_digest = (
+                isinstance(saved, str)
+                and len(saved) == 64
+                and all(character in "0123456789abcdef" for character in saved)
+            )
+            changed = valid_digest and saved != description_hash
+            deliver = force or not valid_digest or changed
+            kind = "changed" if changed and deliver else "full" if deliver else "unchanged"
+            stream = (("Description changed since the prior read.\n" if changed else "") + description) if deliver else UNCHANGED
+        if metadata:
+            projection = {name: value for name, value in record.items() if name != "description"}
+            stream = "Metadata (JSON):\n" + json.dumps(projection, ensure_ascii=False, sort_keys=True) + "\n\n" + stream
+        pages = chunks(stream)
+        if continuation:
+            if version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), page) != version or page > len(pages):
+                raise ValueError("live Bead changed; restart the initial invocation")
+            if session and kind != "unchanged":
+                expected = digest(f"{session}\0{record_id}\0{version}\0{page}")
+                chain_valid = state == {"progress": expected}
+        elif len(pages) > 1:
+            version = version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), 2)
 
-    if receipt:
-        try:
-            receipt.parent.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.chmod(receipt.parent.parent, 0o700)
-            receipt.parent.mkdir(mode=0o700, exist_ok=True)
-            os.chmod(receipt.parent, 0o700)
-            fd, temporary = tempfile.mkstemp(dir=receipt.parent)
-            try:
-                os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as output:
-                    json.dump({"sha256": digest}, output)
-                    output.write("\n")
-                os.replace(temporary, receipt)
-            finally:
-                if os.path.exists(temporary):
-                    os.unlink(temporary)
-        except OSError:
-            pass
-    return 0
+        if not continuation and deliver:
+            clear_state(receipt)
+        if len(pages) == 1:
+            sys.stdout.write(stream)
+            sys.stdout.flush()
+            if deliver:
+                save_state(receipt, {"sha256": description_hash})
+            return 0
+
+        index = page - 1 if continuation else 0
+        body = pages[index]
+        print(f"Page {index + 1}/{len(pages)}; bytes={len(body.encode('utf-8'))}")
+        sys.stdout.write(body + "\n")
+        next_page = index + 2
+        next_version = None
+        if index + 1 == len(pages):
+            print("Complete")
+        else:
+            next_version = version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), next_page)
+            print("Continue with: " + continuation_command(record_id, metadata, expanded, next_page, next_version))
+        sys.stdout.flush()
+        if deliver and session:
+            if not continuation:
+                chain_valid = True
+            if chain_valid:
+                if index + 1 < len(pages):
+                    chain_valid = save_state(
+                        receipt,
+                        {"progress": digest(f"{session}\0{record_id}\0{next_version}\0{next_page}")},
+                    )
+                else:
+                    save_state(receipt, {"sha256": description_hash})
+        return 0
+    except (OSError, UnicodeError, ValueError) as error:
+        print(f"read-bead: delivery/continuation failure: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

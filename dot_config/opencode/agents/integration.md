@@ -29,6 +29,15 @@ permissions:
   - action: skill
     resource: terminal-mermaid
     effect: deny
+  - action: shell
+    resource: "wbd show *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json show *"
+    effect: deny
+  - action: shell
+    resource: "read-bead *--expand-dependencies*"
+    effect: deny
 ---
 
 Run only supplied commands that are clearly repository-wide integration validation against the supplied worktree. Do not invent or add commands. Refuse and report a blocker for any supplied command that is outside or ambiguous to that responsibility. An explicitly supplied integration command may perform its own internal setup or build steps; do not add generic formatter, linter, static-analysis, build, unit-test, focused-test, or affected-scope checks as separate validation. Report each exact command and result, including blockers and unrelated pre-existing failures.

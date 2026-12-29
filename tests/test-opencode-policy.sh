@@ -38,6 +38,9 @@ assert actual == [
     ("quota_status", '"*"', "allow"),
     ("handoff_session", '"*"', "allow"),
     ("read_session", '"*"', "allow"),
+    ("shell", '"wbd show *"', "deny"),
+    ("shell", '"wbd --json show *"', "deny"),
+    ("shell", '"read-bead *--expand-dependencies*"', "deny"),
 ]
 assert text.count("  - action: orchestration_tracking\n    resource: \"*\"\n    effect: allow") == 1
 assert "  - action: tool\n" not in frontmatter

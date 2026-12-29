@@ -58,9 +58,7 @@ rules = [
 ]
 allowed = {
     ("shell", '"wbd context"'),
-    ("shell", '"wbd show * --json"'),
     ("shell", '"read-bead *"'),
-    ("shell", '"wbd show * --json --expand-dependencies"'),
     ("shell", '"wbd epic child-closure * --json"'),
     ("shell", '"wbd comments * --json"'),
     ("shell", '"wbd --json comments add * -- *"'),
@@ -107,7 +105,6 @@ for agent in ("worker", "architect", "planner", "integration", "investigator", "
 
 for command in (
     "wbd context",
-    "wbd show epic --json",
     "read-bead epic",
     "read-bead epic --force",
     "wbd epic child-closure epic --json",
@@ -134,6 +131,12 @@ for command in (
 ):
     assert authorized(command), command
 for command in (
+    "wbd show epic --json",
+    "wbd show epic --brief --json",
+    "wbd show epic --json --expand-dependencies",
+    "wbd --json show epic",
+    "wbd --json show epic --brief",
+    "wbd show --help",
     "wbd context --json",
     "env read-bead epic",
     "wbd epic child-closure epic",

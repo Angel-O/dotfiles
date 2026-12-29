@@ -103,7 +103,7 @@ cat <<'BLOCK'
 <!-- portable-beads-hub:start -->
 ## Private Beads Hub
 
-For explicitly requested private Beads tracking, or work that already references a Bead ID, load the global `beads-hub` skill before acting. Follow its contract; use only `wbd` and approved `wbv --robot-*` queries, never raw `bd`, `bv`, or `br`. If `read-bead` is unavailable or cannot complete a specification read, fall back to `wbd show <id> --json`. Never proceed without a successful authoritative read.
+For explicitly requested private Beads tracking, or work that already references a Bead ID, load `beads-hub` for Hub operations and `read-bead` for canonical reads. Skills own operation and interface behavior; the active identity owns access and failure policy. Unmanaged readers retain only identity-permitted local-helper fallback; Hub failures never permit fallback.
 
 <!-- portable-beads-hub:end -->
 BLOCK

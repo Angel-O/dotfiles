@@ -1,24 +1,25 @@
 ---
 name: read-bead
-description: Check and conditionally deliver a canonical Bead specification.
+description: Check a live canonical Bead and conditionally deliver its specification.
 ---
 
-For every required specification check, run `read-bead <exact-canonical-id>`.
-Use `read-bead <exact-canonical-id> --force` after compaction or when any part
-of the full specification is no longer in context. Never rely on a hash,
-summary, inherited copy, or another session's read.
+`read-bead <exact-canonical-id>` is the normal check, including corrections,
+follow-ups, and known amendments; changed text is delivered automatically.
+Add `--metadata` when current operational fields are needed; the same live
+lookup returns present non-description fields and compact relationships.
+Missing fields are unknown, not empty.
 
-The command checks the live authoritative Bead and returns its complete current
-description on the first check, after a description change, and when forced.
-An unchanged response means only that the live description matches what this
-session previously delivered; it is safe to reuse only while the full
-specification remains in context.
+Follow each exact `Continue with:` command, one standalone call at a time,
+until `Complete`; concatenate page bodies in order and exclude framing. On a
+version mismatch, discard the partial assembly and restart the initial call.
+Do not act on partial output. Use `--force` only when this session actually
+lacks complete specification text. No preliminary normal check is needed for
+known context loss; `--force` is not a freshness check or continuation.
+Reuse an unchanged result only while the complete specification remains in
+this session's context; never rely on another session.
 
-If a read reports a truncated result, recover the missing text from the
-complete saved tool output for that invocation in sections as needed. Do not
-accept an incomplete description on an unchanged notice. If the saved complete
-output is unavailable, rerun with `--force`. Stop and report if complete
-recovery remains impossible. If the helper is unavailable or fails locally before completing a Hub read,
-use `wbd show <exact-canonical-id> --json` directly and verify the returned
-record. If the authoritative Hub read fails or cannot be verified, stop; do not
-proceed using stale content.
+A receipt or flush does not prove model consumption. If a bounded page is
+itself incomplete, use only permitted exact-output recovery; otherwise stop.
+For identities that permit it, local helper failure alone may use their
+fallback; failed or unverifiable Hub reads never permit stale content. Managed
+identity access and failure policy belong to that identity.

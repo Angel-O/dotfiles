@@ -467,6 +467,9 @@ contracts = {
         ("quota_status", '"*"', "allow"),
         ("handoff_session", '"*"', "allow"),
         ("read_session", '"*"', "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "integration": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -478,6 +481,9 @@ contracts = {
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
         ("skill", "terminal-mermaid", "deny"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "investigator": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -489,6 +495,9 @@ contracts = {
         ("webfetch", '"*"', "allow"),
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -502,11 +511,17 @@ contracts = {
         ("skill", "terminal-mermaid", "deny"),
         ("subagent", "scope-complexity-reviewer", "allow"),
         ("subagent", "code-style-reviewer", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "test-scope-reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),
         ("skill", "ponytail", "allow"),
         ("skill", "testing-rules", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "worker": ("primary", [
         ('"*"', '"*"', "deny"),
@@ -530,15 +545,17 @@ contracts = {
         ("todowrite", '"*"', "allow"),
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
+        ("skill", "write-bead", "deny"),
         ("subagent", "test-scope-reviewer", "allow"),
         ("edit", '"*"', "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "architect": ("primary", [
         ('"*"', '"*"', "deny"),
         ("shell", '"*"', "deny"),
-        ("shell", '"wbd show * --json"', "allow"),
         ("shell", '"read-bead *"', "allow"),
-        ("shell", '"wbd show * --json --expand-dependencies"', "allow"),
         ("shell", '"wbd epic child-closure * --json"', "allow"),
         ("shell", '"wbd comments * --json"', "allow"),
         ("shell", '"wbd --json comments add * -- *"', "allow"),
@@ -570,6 +587,8 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("subagent", '"*"', "deny"),
         ("subagent", "reviewer", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
     ]),
 }
 
@@ -1273,6 +1292,7 @@ assert_not_contains "$source_dir/dot_config/opencode/commands/orchestrate-epic.m
 [[ "${TEST_SCOPE:-}" != herdr-agent-launch ]] || exit 0
 
 bash "$source_dir/tests/test-write-bead.sh"
+python3 "$source_dir/tests/test-read-bead.py"
 bash "$source_dir/tests/test-opencode-alignment.sh"
 
 assert_contains "$source_dir/README.md" '`wbd` is always Hub-only'
@@ -1429,9 +1449,6 @@ assert_contains "$agents_modifier_dir/balanced.after" '## REPOSITORY ROOT'
 assert_contains "$agents_modifier_dir/balanced.after" 'When locating a named local repository, look under ~/workspace/source/.'
 test "$(grep -Fxc '## REPOSITORY ROOT' "$agents_modifier_dir/balanced.after")" -eq 1
 test "$(grep -Fxc 'When locating a named local repository, look under ~/workspace/source/.' "$agents_modifier_dir/balanced.after")" -eq 1
-assert_contains "$agents_modifier_dir/balanced.after" 'load the global `beads-hub` skill before acting'
-assert_contains "$agents_modifier_dir/balanced.after" 'use only `wbd` and approved `wbv --robot-*` queries'
-assert_contains "$agents_modifier_dir/balanced.after" 'never raw `bd`, `bv`, or `br`'
 assert_not_contains "$agents_modifier_dir/balanced.after" 'Commit correlation and Bead closure must not occur during implementation, commit, push, or PR creation. Perform both only after the change is merged, through the `beads-hub-closeout` workflow.'
 assert_not_contains "$agents_modifier_dir/balanced.after" 'replace this managed text'
 test "$(grep -Fc '<!-- portable-beads-hub:start -->' "$agents_modifier_dir/balanced.after")" -eq 1
@@ -1870,8 +1887,6 @@ assert_contains "$work_home/.config/opencode/AGENTS.md" 'Preserve this private i
 test -f "$work_home/.config/helix/config.toml"
 assert_contains "$work_home/.config/helix/config.toml" 'theme = "dracula_at_night"'
 test "$(grep -Fc '<!-- portable-beads-hub:start -->' "$work_home/.config/opencode/AGENTS.md")" -eq 1
-assert_contains "$work_home/.config/opencode/AGENTS.md" 'load the global `beads-hub` skill before acting'
-assert_contains "$work_home/.config/opencode/AGENTS.md" 'never raw `bd`, `bv`, or `br`'
 test ! -e "$work_home/.local/bin/wbd"
 test ! -e "$work_home/.local/bin/wbv"
 test ! -e "$work_home/.config/opencode/skills/beads-hub/SKILL.md"

@@ -62,6 +62,9 @@ assert scope_rules == [
     ('"*"', '"*"', 'deny'),
     ('skill', 'ponytail', 'allow'),
     ('skill', 'testing-rules', 'allow'),
+    ('shell', '"wbd show *"', 'deny'),
+    ('shell', '"wbd --json show *"', 'deny'),
+    ('shell', '"read-bead *--expand-dependencies*"', 'deny'),
 ]
 assert "mode: subagent" in Path(sys.argv[4]).read_text().split("---", 2)[1]
 reviewer_text = Path(sys.argv[5]).read_text()
@@ -96,6 +99,9 @@ assert style_rules == [
     ('shell', '"git -C * status --short --branch"', 'allow'),
     ('shell', '"git -C * diff --"', 'allow'),
     ('shell', '"git -C * diff --cached --"', 'allow'),
+    ('shell', '"wbd show *"', 'deny'),
+    ('shell', '"wbd --json show *"', 'deny'),
+    ('shell', '"read-bead *--expand-dependencies*"', 'deny'),
 ]
 def allowed(action, resource):
     decision = "ask"
@@ -142,7 +148,9 @@ assert gate_rules == [
     ('shell', '"read-bead *"', 'allow'),
     ('read', '"$HOME/.local/share/opencode/tool-output/tool_*"', 'allow'),
     ('external_directory', '"$HOME/.local/share/opencode/tool-output/tool_*"', 'allow'),
-    ('shell', '"wbd show * --json"', 'allow'),
+    ('shell', '"wbd show *"', 'deny'),
+    ('shell', '"wbd --json show *"', 'deny'),
+    ('shell', '"read-bead *--expand-dependencies*"', 'deny'),
 ]
 assert not any(action in {'glob', 'grep', 'edit', 'subagent'}
                and effect == 'allow' for action, _, effect in gate_rules)
