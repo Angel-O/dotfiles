@@ -234,8 +234,13 @@ def main():
             stream = (("Description changed since the prior read.\n" if kind == "changed" else "") + description) if deliver else UNCHANGED
         else:
             saved = state.get("sha256") if state and set(state) == {"sha256"} else None
-            changed = isinstance(saved, str) and saved != description_hash
-            deliver = force or saved != description_hash
+            valid_digest = (
+                isinstance(saved, str)
+                and len(saved) == 64
+                and all(character in "0123456789abcdef" for character in saved)
+            )
+            changed = valid_digest and saved != description_hash
+            deliver = force or not valid_digest or changed
             kind = "changed" if changed and deliver else "full" if deliver else "unchanged"
             stream = (("Description changed since the prior read.\n" if changed else "") + description) if deliver else UNCHANGED
         if metadata:
