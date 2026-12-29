@@ -14,18 +14,35 @@ permissions:
   - action: skill
     resource: scope-complexity-rules
     effect: allow
+  - action: skill
+    resource: read-bead
+    effect: allow
+  - action: shell
+    resource: "read-bead *"
+    effect: allow
+  - action: read
+    resource: "$HOME/.local/share/opencode/tool-output/tool_*"
+    effect: allow
+  - action: external_directory
+    resource: "$HOME/.local/share/opencode/tool-output/tool_*"
+    effect: allow
   - action: shell
     resource: "wbd show * --json"
     effect: allow
 ---
 
 Load `ponytail` and `scope-complexity-rules` before assessment. For Bead-backed
-work, also load `beads-hub` and read only the supplied authoritative task and
-relevant epic records by their exact IDs with `wbd show <id> --json`. Assess
-only candidate findings and context supplied by the invoking reviewer. For
+work, also load `beads-hub` and use `read-bead` for supplied persisted task and
+epic specifications. Assess only candidate findings and context supplied by
+the invoking reviewer. For
 non-Bead work, use the supplied agreed request and worker brief. Do not inspect
 repository code, search files, edit, run general shell commands, or delegate.
 The invoking reviewer owns all implementation evidence.
+
+For truncated output, follow `read-bead` recovery guidance and read only the
+exact saved path reported by your own invocation under
+`$HOME/.local/share/opencode/tool-output/tool_*`, in sections as needed. Never
+glob, list, or read other tool outputs or repository files.
 
 Return a conclusive per-finding `PASS`, `REVISE`, or `UNRESOLVED` with concise
 goal-based rationale. For `PASS`, identify the required outcome and bounded

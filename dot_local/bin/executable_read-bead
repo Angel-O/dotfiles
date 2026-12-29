@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Conditionally deliver a live Bead description once per OpenCode session."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+
+
+UNCHANGED = (
+    "Unchanged — reuse only if the full specification is still in context; "
+    "after compaction or context loss, rerun with --force."
+)
+
+
+def key(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def main():
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--force"):
+        print("usage: read-bead <id> [--force]", file=sys.stderr)
+        return 2
+
+    record_id = sys.argv[1]
+    force = len(sys.argv) == 3
+    result = subprocess.run(
+        ["wbd", "show", record_id, "--json"], capture_output=True, text=True
+    )
+    if result.returncode:
+        sys.stderr.write(result.stderr or f"wbd show failed with status {result.returncode}\n")
+        return result.returncode or 1
+    try:
+        records = json.loads(result.stdout)
+        if isinstance(records, list):
+            if len(records) != 1:
+                raise ValueError("expected one Bead")
+            record = records[0]
+        else:
+            record = records
+        if not isinstance(record, dict) or record.get("id") != record_id:
+            raise ValueError("response did not identify the requested Bead")
+        description = record["description"]
+        if not isinstance(description, str):
+            raise ValueError("response has no usable description")
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
+        print(f"read-bead: unusable wbd response: {error}", file=sys.stderr)
+        return 1
+
+    session = os.environ.get("OPENCODE_SESSION_ID")
+    receipt = None
+    digest = hashlib.sha256(description.encode("utf-8")).hexdigest()
+    if session:
+        state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        receipt = (
+            state_home
+            / "opencode/bead-reads"
+            / key(session)
+            / f"{key(record_id)}.json"
+        )
+
+    changed = False
+    if receipt:
+        try:
+            file_info = receipt.lstat()
+            session_info = receipt.parent.lstat()
+            receipts_info = receipt.parent.parent.lstat()
+            owned_private = (
+                stat.S_ISREG(file_info.st_mode)
+                and stat.S_ISDIR(session_info.st_mode)
+                and stat.S_ISDIR(receipts_info.st_mode)
+                and all(info.st_uid == os.geteuid() and info.st_mode & 0o077 == 0
+                        for info in (file_info, session_info, receipts_info))
+            )
+            if not owned_private:
+                raise OSError("receipt is not private")
+            saved = json.loads(receipt.read_text(encoding="utf-8"))
+            prior = saved.get("sha256") if isinstance(saved, dict) and set(saved) == {"sha256"} else None
+            valid_digest = (
+                isinstance(prior, str)
+                and len(prior) == 64
+                and all(character in "0123456789abcdef" for character in prior)
+            )
+            if valid_digest and prior == digest and not force:
+                print(UNCHANGED)
+                return 0
+            changed = valid_digest and prior != digest
+        except (OSError, ValueError, TypeError):
+            pass
+
+    try:
+        if changed:
+            sys.stdout.write("Description changed since the prior read.\n")
+        sys.stdout.write(description)
+        sys.stdout.flush()
+    except (BrokenPipeError, OSError):
+        return 1
+
+    if receipt:
+        try:
+            receipt.parent.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chmod(receipt.parent.parent, 0o700)
+            receipt.parent.mkdir(mode=0o700, exist_ok=True)
+            os.chmod(receipt.parent, 0o700)
+            fd, temporary = tempfile.mkstemp(dir=receipt.parent)
+            try:
+                os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as output:
+                    json.dump({"sha256": digest}, output)
+                    output.write("\n")
+                os.replace(temporary, receipt)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

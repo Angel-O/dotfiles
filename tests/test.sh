@@ -537,6 +537,7 @@ contracts = {
         ('"*"', '"*"', "deny"),
         ("shell", '"*"', "deny"),
         ("shell", '"wbd show * --json"', "allow"),
+        ("shell", '"read-bead *"', "allow"),
         ("shell", '"wbd show * --json --expand-dependencies"', "allow"),
         ("shell", '"wbd epic child-closure * --json"', "allow"),
         ("shell", '"wbd comments * --json"', "allow"),
@@ -1985,11 +1986,13 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/delivery-sync-and-cleanup/scripts/dispose-environment
 .config/opencode/skills/delivery-sync-and-cleanup/scripts/sync-reference
 .config/opencode/skills/memex-quick-search/SKILL.md
+.config/opencode/skills/read-bead/SKILL.md
 .config/opencode/skills/scope-complexity-rules/SKILL.md
 .config/opencode/skills/terminal-mermaid/SKILL.md
 .config/opencode/skills/testing-rules/SKILL.md
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
+.local/bin/read-bead
 EOF
 cmp -s "$root/external-opencode-beads/managed.expected" "$external_managed"
 

@@ -59,6 +59,7 @@ rules = [
 allowed = {
     ("shell", '"wbd context"'),
     ("shell", '"wbd show * --json"'),
+    ("shell", '"read-bead *"'),
     ("shell", '"wbd show * --json --expand-dependencies"'),
     ("shell", '"wbd epic child-closure * --json"'),
     ("shell", '"wbd comments * --json"'),
@@ -107,6 +108,8 @@ for agent in ("worker", "architect", "planner", "integration", "investigator", "
 for command in (
     "wbd context",
     "wbd show epic --json",
+    "read-bead epic",
+    "read-bead epic --force",
     "wbd epic child-closure epic --json",
     "wbd comments epic --json",
     "wbd --json comments add epic -- 'handoff brief'",
@@ -132,6 +135,7 @@ for command in (
     assert authorized(command), command
 for command in (
     "wbd context --json",
+    "env read-bead epic",
     "wbd epic child-closure epic",
     "wbd epic child-closure epic --json | cat",
     "env wbd epic child-closure epic --json",
@@ -182,10 +186,14 @@ grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoire
 for fixture in work external-opencode-beads; do
   managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/$fixture.toml" --cache "$cache" --exclude externals --include files)
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
+  printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
+  printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
 done
 
 managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" --cache "$cache" --exclude externals --include files)
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
+! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
+! printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
 
 remove_list=$(chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/external-opencode-beads.toml" <"$source_dir/.chezmoiremove.tmpl")
 printf '%s\n' "$remove_list" | grep -Fxq '.config/opencode/commands/materialize-epic.md'
