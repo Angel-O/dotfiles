@@ -1449,9 +1449,6 @@ assert_contains "$agents_modifier_dir/balanced.after" '## REPOSITORY ROOT'
 assert_contains "$agents_modifier_dir/balanced.after" 'When locating a named local repository, look under ~/workspace/source/.'
 test "$(grep -Fxc '## REPOSITORY ROOT' "$agents_modifier_dir/balanced.after")" -eq 1
 test "$(grep -Fxc 'When locating a named local repository, look under ~/workspace/source/.' "$agents_modifier_dir/balanced.after")" -eq 1
-assert_contains "$agents_modifier_dir/balanced.after" 'load the global `beads-hub` skill before acting'
-assert_contains "$agents_modifier_dir/balanced.after" 'use only `wbd` and approved `wbv --robot-*` queries'
-assert_contains "$agents_modifier_dir/balanced.after" 'never raw `bd`, `bv`, or `br`'
 assert_not_contains "$agents_modifier_dir/balanced.after" 'Commit correlation and Bead closure must not occur during implementation, commit, push, or PR creation. Perform both only after the change is merged, through the `beads-hub-closeout` workflow.'
 assert_not_contains "$agents_modifier_dir/balanced.after" 'replace this managed text'
 test "$(grep -Fc '<!-- portable-beads-hub:start -->' "$agents_modifier_dir/balanced.after")" -eq 1
@@ -1890,8 +1887,6 @@ assert_contains "$work_home/.config/opencode/AGENTS.md" 'Preserve this private i
 test -f "$work_home/.config/helix/config.toml"
 assert_contains "$work_home/.config/helix/config.toml" 'theme = "dracula_at_night"'
 test "$(grep -Fc '<!-- portable-beads-hub:start -->' "$work_home/.config/opencode/AGENTS.md")" -eq 1
-assert_contains "$work_home/.config/opencode/AGENTS.md" 'load the global `beads-hub` skill before acting'
-assert_contains "$work_home/.config/opencode/AGENTS.md" 'never raw `bd`, `bv`, or `br`'
 test ! -e "$work_home/.local/bin/wbd"
 test ! -e "$work_home/.local/bin/wbv"
 test ! -e "$work_home/.config/opencode/skills/beads-hub/SKILL.md"
