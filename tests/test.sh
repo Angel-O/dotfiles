@@ -530,6 +530,7 @@ contracts = {
         ("todowrite", '"*"', "allow"),
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
+        ("skill", "write-bead", "deny"),
         ("subagent", "test-scope-reviewer", "allow"),
         ("edit", '"*"', "allow"),
     ]),
