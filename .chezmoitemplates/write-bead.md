@@ -11,6 +11,8 @@ The Bead description is the persistent, authoritative source of truth throughout
 
 Write concise worker contracts, not conversation summaries. Follow `beads-hub` for record operations and context policy.
 
+For filing a Bead, use `write-bead` with the normal `wbd create` arguments (without the `wbd create` prefix). It checks that an active scope is verifiable, creates once, then confirms the exact returned ID was added to that scope. It accepts ID-only create receipts and reports an incomplete filing with the created ID if scope addition fails; do not retry creation in that case. Continue to author the description before invoking the helper; it does not compose descriptions.
+
 ## Choose the record
 
 - **Epic:** may begin as a shell for architect refinement. Capture known goals and boundaries; identify unresolved decisions without inventing answers. A shell is not an implementation-ready plan.

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Create one Bead and confirm its active-scope membership."""
+
+import json
+import re
+import subprocess
+import sys
+
+USAGE = "usage: write-bead <wbd create arguments>"
+
+
+def run(command):
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def fail(message, record_id=None):
+    suffix = f" (created ID: {record_id})" if record_id else ""
+    print(f"write-bead: {message}{suffix}", file=sys.stderr)
+    return 1
+
+
+def receipt_id(stdout):
+    value = json.loads(stdout)
+    record_id = value.get("id") if isinstance(value, dict) else None
+    if not isinstance(record_id, str) or not record_id or record_id.strip() != record_id:
+        raise ValueError("receipt has no usable ID")
+    if record_id.startswith("-") or re.search(r"\s", record_id):
+        raise ValueError("receipt has an invalid ID")
+    return record_id
+
+
+def main(args):
+    if not args or args == ["--help"]:
+        print(USAGE, file=sys.stderr if not args else sys.stdout)
+        return 2 if not args else 0
+
+    contexts = []
+    contextless = False
+    issue_type = None
+    has_json = False
+    index = 0
+    while index < len(args):
+        argument = args[index]
+        if argument in {"--context", "--description", "--labels", "--priority", "--type", "--from-todo"}:
+            if index + 1 == len(args):
+                return fail(f"{argument} needs a value")
+            if argument == "--context":
+                contexts.append(args[index + 1])
+            elif argument == "--type":
+                issue_type = args[index + 1]
+            index += 2
+            continue
+        if argument.startswith("--context="):
+            contexts.append(argument.partition("=")[2])
+        elif argument == "--json":
+            has_json = True
+        elif argument == "--contextless":
+            contextless = True
+        elif argument.startswith("--type="):
+            issue_type = argument.partition("=")[2]
+        index += 1
+    if contextless and contexts:
+        return fail("--context and --contextless cannot be combined")
+    try:
+        active = run(["wbd", "scope", "active", "--json"])
+    except OSError as error:
+        return fail(f"cannot verify active scope: {error}")
+    if active.returncode:
+        return fail("cannot verify active scope")
+    try:
+        scope = json.loads(active.stdout)
+        if not isinstance(scope, dict) or not isinstance(scope.get("id"), str) or not scope["id"].strip():
+            raise ValueError
+    except (ValueError, TypeError):
+        return fail("cannot verify active scope receipt")
+
+    create = ["wbd", "create", *args]
+    if not has_json:
+        create.append("--json")
+    try:
+        created = run(create)
+    except OSError as error:
+        return fail(f"create failed: {error}")
+    if created.returncode:
+        return fail("create failed")
+    try:
+        record_id = receipt_id(created.stdout)
+    except (ValueError, TypeError, json.JSONDecodeError) as error:
+        return fail(f"create returned an unusable receipt: {error}")
+
+    add = ["wbd", "scope", "add", record_id]
+    if issue_type != "epic":
+        if contextless:
+            add.append("--contextless")
+        else:
+            for context in contexts:
+                add.extend(["--context", context])
+    add.append("--json")
+    try:
+        membership = run(add)
+    except OSError as error:
+        return fail(f"filing incomplete: scope addition failed: {error}", record_id)
+    if membership.returncode:
+        return fail("filing incomplete: scope addition failed", record_id)
+    try:
+        receipt = json.loads(membership.stdout)
+        if (not isinstance(receipt, dict) or receipt.get("operation") != "add"
+                or type(receipt.get("matched")) is not int or receipt["matched"] != 1
+                or type(receipt.get("changed")) is not int or receipt["changed"] != 1):
+            raise ValueError
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return fail("filing incomplete: scope addition was not confirmed", record_id)
+    print(f"Filed Bead {record_id}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

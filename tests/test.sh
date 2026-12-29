@@ -2008,6 +2008,7 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
 .local/bin/read-bead
+.local/bin/write-bead
 EOF
 cmp -s "$root/external-opencode-beads/managed.expected" "$external_managed"
 

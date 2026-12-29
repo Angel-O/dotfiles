@@ -182,6 +182,7 @@ managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fix
 printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/decomposition-rules/SKILL.md'
 
 echo 'architect publication contract and managed decomposition manifest: PASS'
+python3 "$source_dir/tests/test-write-bead-helper.py"
 
 test ! -e "$source_dir/dot_config/opencode/commands/materialize-epic.md.tmpl"
 grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoiremove.tmpl"
