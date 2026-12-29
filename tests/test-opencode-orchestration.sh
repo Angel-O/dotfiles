@@ -138,9 +138,13 @@ assert gate_rules == [
     ('skill', 'ponytail', 'allow'),
     ('skill', 'beads-hub', 'allow'),
     ('skill', 'scope-complexity-rules', 'allow'),
+    ('skill', 'read-bead', 'allow'),
+    ('shell', '"read-bead *"', 'allow'),
+    ('read', '"$HOME/.local/share/opencode/tool-output/tool_*"', 'allow'),
+    ('external_directory', '"$HOME/.local/share/opencode/tool-output/tool_*"', 'allow'),
     ('shell', '"wbd show * --json"', 'allow'),
 ]
-assert not any(action in {'read', 'glob', 'grep', 'edit', 'external_directory', 'subagent'}
+assert not any(action in {'glob', 'grep', 'edit', 'subagent'}
                and effect == 'allow' for action, _, effect in gate_rules)
 PY
 python3 - "$source_dir/dot_config/opencode/agents/orchestrator.md.tmpl" \
@@ -209,6 +213,8 @@ test ! -e "$root/external-opencode-beads/home/.config/opencode/commands/orchestr
 test ! -e "$root/external-opencode-beads/home/.config/opencode/commands/dry-code.md"
 test ! -e "$root/external-opencode-beads/home/.config/opencode/commands/refactoring.md"
 test -f "$root/external-opencode-beads/home/.config/opencode/commands/orchestrate-epic.md"
+test -x "$root/external-opencode-beads/home/.local/bin/read-bead"
+test -f "$root/external-opencode-beads/home/.config/opencode/skills/read-bead/SKILL.md"
 test ! -e "$root/external-opencode-beads/home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
 cmp -s "$source_dir/dot_config/opencode/skills/testing-rules/SKILL.md" \
   "$root/external-opencode-beads/home/.config/opencode/skills/testing-rules/SKILL.md"
@@ -337,6 +343,7 @@ rules = re.findall(
 )
 assert ("shell", '"*"', "deny") in rules
 assert ("shell", '"wbd list *"', "allow") in rules
+assert ("shell", '"read-bead *"', "allow") in rules
 assert ("shell", '"wbd scope show *"', "allow") in rules
 assert ("shell", '"wbd scope active --json"', "allow") in rules
 assert ("shell", '"wbd scope add *"', "allow") in rules
