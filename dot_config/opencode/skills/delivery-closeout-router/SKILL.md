@@ -55,7 +55,7 @@ whether tracking is Bead-backed or verified non-Bead; absence of a Bead ID alone
 does not prove non-Bead work. Before interrupting the user for missing IDs,
 perform bounded authoritative discovery in the relevant selected item/epic and
 its directly relevant Hub context using approved `wbv --hub --robot-*` reads and
-`wbd show <candidate-id> --json`. Verify each candidate's association with this
+`read-bead <candidate-id> --metadata`. Verify each candidate's association with this
 delivery from authoritative delivery/link data and the private runtime ledger
 (repository, PR, and merge); do not infer association from shared context alone.
 For a shared PR, include only concrete children individually verified as part of

@@ -27,8 +27,14 @@ permissions:
     resource: "$HOME/.local/share/opencode/tool-output/tool_*"
     effect: allow
   - action: shell
-    resource: "wbd show * --json"
-    effect: allow
+    resource: "wbd show *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json show *"
+    effect: deny
+  - action: shell
+    resource: "read-bead *--expand-dependencies*"
+    effect: deny
 ---
 
 Load `ponytail` and `scope-complexity-rules` before assessment. For Bead-backed
@@ -38,6 +44,8 @@ the invoking reviewer. For
 non-Bead work, use the supplied agreed request and worker brief. Do not inspect
 repository code, search files, edit, run general shell commands, or delegate.
 The invoking reviewer owns all implementation evidence.
+
+Direct `wbd show` permission is withdrawn even if CLI help advertises it. If the required skill/helper is unavailable or fails, stop and report; there is no direct fallback. Do not reroute a denied call. Follow exact continuation commands; if a page itself is incomplete and no permitted exact-output recovery is available, stop and report.
 
 For truncated output, follow `read-bead` recovery guidance and read only the
 exact saved path reported by your own invocation under

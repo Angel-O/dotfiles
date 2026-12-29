@@ -467,6 +467,9 @@ contracts = {
         ("quota_status", '"*"', "allow"),
         ("handoff_session", '"*"', "allow"),
         ("read_session", '"*"', "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "integration": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -478,6 +481,9 @@ contracts = {
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
         ("skill", "terminal-mermaid", "deny"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "investigator": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -489,6 +495,9 @@ contracts = {
         ("webfetch", '"*"', "allow"),
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -502,11 +511,17 @@ contracts = {
         ("skill", "terminal-mermaid", "deny"),
         ("subagent", "scope-complexity-reviewer", "allow"),
         ("subagent", "code-style-reviewer", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "test-scope-reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),
         ("skill", "ponytail", "allow"),
         ("skill", "testing-rules", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "worker": ("primary", [
         ('"*"', '"*"', "deny"),
@@ -533,13 +548,14 @@ contracts = {
         ("skill", "write-bead", "deny"),
         ("subagent", "test-scope-reviewer", "allow"),
         ("edit", '"*"', "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"read-bead *--expand-dependencies*"', "deny"),
     ]),
     "architect": ("primary", [
         ('"*"', '"*"', "deny"),
         ("shell", '"*"', "deny"),
-        ("shell", '"wbd show * --json"', "allow"),
         ("shell", '"read-bead *"', "allow"),
-        ("shell", '"wbd show * --json --expand-dependencies"', "allow"),
         ("shell", '"wbd epic child-closure * --json"', "allow"),
         ("shell", '"wbd comments * --json"', "allow"),
         ("shell", '"wbd --json comments add * -- *"', "allow"),
@@ -571,6 +587,8 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("subagent", '"*"', "deny"),
         ("subagent", "reviewer", "allow"),
+        ("shell", '"wbd show *"', "deny"),
+        ("shell", '"wbd --json show *"', "deny"),
     ]),
 }
 
@@ -1274,6 +1292,7 @@ assert_not_contains "$source_dir/dot_config/opencode/commands/orchestrate-epic.m
 [[ "${TEST_SCOPE:-}" != herdr-agent-launch ]] || exit 0
 
 bash "$source_dir/tests/test-write-bead.sh"
+python3 "$source_dir/tests/test-read-bead.py"
 bash "$source_dir/tests/test-opencode-alignment.sh"
 
 assert_contains "$source_dir/README.md" '`wbd` is always Hub-only'
