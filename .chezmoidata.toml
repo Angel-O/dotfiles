@@ -28,8 +28,8 @@ warp = "0.2.0"
 
 [pins.openCodeTracker]
 source = "Angel-O/orchestration-tracking"
-tag = "v0.8.0"
-archiveSha256 = "c2a04c0aa5e6386bb208bd82441c5b8598ff7cab2f690334269d391bbf3ddd5e"
+tag = "v0.8.1"
+archiveSha256 = "b4ab937a04ba8cbceccc7208c02d57596884ffef97790e06f1adb899c76f4554"
 
 [pins.openCodePlugins.todo]
 source = "https://github.com/afriemann/opencode-todo.git"
