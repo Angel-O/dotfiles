@@ -1,10 +1,12 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
+import { useTerminalDimensions } from "@opentui/solid"
 import { createSignal, Show } from "solid-js"
 import { readProjectFocus, saveProjectFocus } from "./document.js"
 
 function ProjectFocusEditor(props: { api: any; document: { path: string; text: string }; saved: (text: string) => void }) {
   const [editor, setEditor] = createSignal<any>(null)
+  const terminal = useTerminalDimensions()
   props.api.keymap.layer(() => {
     const target = editor()
     return {
@@ -31,7 +33,7 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
   })
 
   return (
-    <box flexDirection="column" gap={1} width="100%" height="100%">
+    <box flexDirection="column" gap={1} width="100%" height={Math.max(1, Math.floor(terminal().height * 0.8) - 1)} paddingX={3} paddingY={1}>
       <text selectable={false}>{props.document.path}</text>
       <textarea
         ref={(value: any) => {
@@ -48,7 +50,7 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
 
 function showEditor(api: any, document: { path: string; text: string }, saved: (text: string) => void) {
   api.ui.dialog.show(() => <ProjectFocusEditor api={api} document={document} saved={saved} />)
-  api.ui.dialog.set({ size: "large", centered: true })
+  api.ui.dialog.set({ size: "xlarge", centered: true })
 }
 
 export default Plugin.define({
@@ -71,21 +73,28 @@ export default Plugin.define({
       append: "sidebar.content",
       render: () => (
         <Show when={document()?.path}>
-          <box
-            onMouseUp={async (event: any) => {
-              if (event.button !== 0) return
-              event.preventDefault()
-              const current = await load()
-              if (current?.path) {
-                showEditor(api, current, (text) => {
-                  setDocument({ ...current, exists: true, text })
-                })
-              }
-            }}
-          >
-            <text selectable={false}>
-              {document()?.exists ? "Open Project Focus" : "Create Project Focus"}
+          <box flexDirection="column">
+            <text fg={api.theme.text.base} selectable={false}>
+              <strong>Project Focus</strong>
             </text>
+            <box
+              flexDirection="row"
+              gap={1}
+              paddingLeft={2}
+              onMouseUp={async (event: any) => {
+                if (event.button !== 0) return
+                event.preventDefault()
+                const current = await load()
+                if (current?.path) {
+                  showEditor(api, current, (text) => {
+                    setDocument({ ...current, exists: true, text })
+                  })
+                }
+              }}
+            >
+              <text selectable={false}>{document()?.exists ? "↗" : "+"}</text>
+              <text selectable={false}>{document()?.exists ? "open" : "create"}</text>
+            </box>
           </box>
         </Show>
       ),
