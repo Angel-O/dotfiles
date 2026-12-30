@@ -70,7 +70,7 @@ allowed = {
     ("shell", '"wbd list *"'),
     ("shell", '"wbd scope show *"'),
     ("shell", '"wbd scope active --json"'),
-    ("shell", '"wbd create *"'),
+    ("shell", '"write-bead *"'),
     ("shell", '"wbd scope add *"'),
     ("shell", '"wbd dep add *"'),
 }
@@ -121,8 +121,7 @@ for command in (
     "wbd scope show active",
     "wbd scope show active --json",
     "wbd scope active --json",
-    "wbd create child --type task --context registered --description detail --priority 2 --json",
-    "wbd create child --description 'detail\ncontinued' --priority 2 --type task --json",
+    "write-bead child --type task --context registered --description detail --priority 2 --json",
     "wbd scope add child --context registered --json",
     "wbd scope add child --json --context registered",
     "wbd dep add child epic --type parent-child --json",
@@ -132,6 +131,20 @@ for command in (
     assert authorized(command), command
 for command in (
     "wbd show epic --json",
+    "wbd create child --type task --json",
+    "wbd create --help",
+    "wbd --json create child --type task --json",
+    "wbd --json create --help",
+    "wbd new child --type task --json",
+    "wbd new --help",
+    "wbd --json new child --type task --json",
+    "wbd --json new --help",
+    "wbd create child --type task --json | cat",
+    "wbd --json create child --type task --json | cat",
+    "wbd new child --type task --json | cat",
+    "wbd --json new child --type task --json | cat",
+    "env wbd create child --type task --json",
+    "$(wbd new child --type task --json)",
     "wbd show epic --brief --json",
     "wbd show epic --json --expand-dependencies",
     "wbd --json show epic",
@@ -182,6 +195,7 @@ managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fix
 printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/decomposition-rules/SKILL.md'
 
 echo 'architect publication contract and managed decomposition manifest: PASS'
+python3 "$source_dir/tests/test-write-bead-helper.py"
 
 test ! -e "$source_dir/dot_config/opencode/commands/materialize-epic.md.tmpl"
 grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoiremove.tmpl"

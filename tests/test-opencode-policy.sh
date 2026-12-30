@@ -38,6 +38,10 @@ assert actual == [
     ("quota_status", '"*"', "allow"),
     ("handoff_session", '"*"', "allow"),
     ("read_session", '"*"', "allow"),
+    ("shell", '"wbd create *"', "deny"),
+    ("shell", '"wbd --json create *"', "deny"),
+    ("shell", '"wbd new *"', "deny"),
+    ("shell", '"wbd --json new *"', "deny"),
     ("shell", '"wbd show *"', "deny"),
     ("shell", '"wbd --json show *"', "deny"),
     ("shell", '"read-bead *--expand-dependencies*"', "deny"),
@@ -99,14 +103,12 @@ assert ("shell", "*", "deny") in rules
 assert ("shell", "wbd list *", "allow") in rules
 assert ("shell", "wbd scope show *", "allow") in rules
 
-shell_allows = [
-    resource
-    for action, resource, effect in rules
-    if action == "shell" and effect == "allow"
-]
-
 def allowed(command):
-    return any(fnmatchcase(command, pattern) for pattern in shell_allows)
+    decision = "ask"
+    for action, pattern, effect in rules:
+        if action == "shell" and fnmatchcase(command, pattern):
+            decision = effect
+    return decision == "allow"
 
 allowed_reads = (
     "wbd list --paginate --limit 50 --sort updated_at:desc --brief --json",
@@ -129,12 +131,24 @@ for command in allowed_reads:
 for command in (
     "wbd scope active --json",
     "wbd scope add bead-123 --json",
-    "wbd create 'example' --type task --json",
+    "write-bead example --type task --json",
     "wbd dep add child parent --type parent-child --json",
 ):
     assert allowed(command), command
 
 for command in (
+    "wbd create 'example' --type task --json",
+    "wbd create --help",
+    "wbd --json create example --type task --json",
+    "wbd --json create --help",
+    "wbd new example --type task --json",
+    "wbd new --help",
+    "wbd --json new example --type task --json",
+    "wbd --json new --help",
+    "wbd create example --type task --json | cat",
+    "wbd --json create example --type task --json | cat",
+    "wbd new example --type task --json | cat",
+    "wbd --json new example --type task --json | cat",
     "wbd scope activate viewer-harmony --json",
     "wbd scope remove bead-123 --json",
     "wbd claim bead-123 --json",

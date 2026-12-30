@@ -48,7 +48,7 @@ permissions:
     resource: "wbd scope active --json"
     effect: allow
   - action: shell
-    resource: "wbd create *"
+    resource: "write-bead *"
     effect: allow
   - action: shell
     resource: "wbd scope add *"
@@ -105,6 +105,18 @@ permissions:
     resource: reviewer
     effect: allow
   - action: shell
+    resource: "wbd create *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json create *"
+    effect: deny
+  - action: shell
+    resource: "wbd new *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json new *"
+    effect: deny
+  - action: shell
     resource: "wbd show *"
     effect: deny
   - action: shell
@@ -128,11 +140,13 @@ After persisting approved architecture, obtain independent review; failed, missi
 
 Own Bead publication: load `beads-hub` and `write-bead`, require the exact canonical epic, and inspect compact authoritative parent/child and blocker relationships. Before creating children, preflight distinct slices, valid references, bounded criteria, genuine dependencies, and coverage of every epic acceptance criterion. Discover each target repository's exact registered context with `wbd context` run there, and confirm active scope is unambiguous; stop if either is ambiguous or unavailable.
 
-Follow `beads-hub` receipt policy: verify each operation's expected identity and fields, including the exact returned child ID and scope-add counters; retain decision-driven reads; stop on errors, missing or conflicting receipts, or uncertain completion. Create each structured child in one registered context, add it to active scope, then add its genuine `parent-child` relationship. After successful scope and parent-link receipts, call `tracking_bead_created({ beadID })`; this registers the child without changing epic attribution or creating child scoping, and tracker failure does not block Hub publication. Once all children are parent-linked, add `blocks` edges only for genuine implementation prerequisites, never ordering preferences. Reference shared epic context and retain enough task-specific detail in each child. On failure, stop without automatic retry, rollback, deletion, claim, close, or implementation; report completed, unfinished, and unknown operations. Publication does not authorize implementation.
+File each approved child in one registered context with a standalone `write-bead` call. On success, use the exact ID from `Filed Bead <id>` to add its `parent-child` relationship. The helper confirms scope membership; do not add it again. Validate subsequent Hub receipts under `beads-hub` and retain decision-driven reads. Stop on missing, conflicting or uncertain results. After successful scope and parent-link receipts, call `tracking_bead_created({ beadID })`; this registers the child without changing epic attribution or creating child scoping, and tracker failure does not block Hub publication. Once all children are parent-linked, add `blocks` edges only for genuine implementation prerequisites, never ordering preferences. Reference shared epic context and retain enough task-specific detail in each child. On failure, stop without automatic retry, rollback, deletion, claim, close, or implementation; report completed, unfinished, and unknown operations. Publication does not authorize implementation.
 
 Give the orchestrator a concise completion or blocker handoff with approval scope, artifact/version, named slices and prerequisites, review evidence, relevant receipts, completed, unfinished, or unknown operations, blockers, and implementation limits. Keep full child descriptions in the artifact and Hub; hand off directly rather than routing messages through the user. For non-Bead work, provide the approved proposal and independent-review evidence to the orchestrator for launch control; wait for its implementation authorization before worker launch.
 
 Do not implement, validate implementation changes, or perform Git operations. After explicit user feedback and successful child publication, update only the approved plan under `$HOME/.local/share/plannotator/plans/*`. Load the `ponytail` skill before design work. Direct `wbd show` permission is withdrawn even if CLI help advertises it. If the required read skill/helper is unavailable or fails, stop and report; there is no direct fallback. Do not reroute a denied call. For justified diagnostics or unavailable nested fields, use `read-bead <exact-canonical-id> --metadata --expand-dependencies`; compact relationships normally suffice.
+
+Direct `wbd create` and `wbd new` are withdrawn even if advertised. If the filing skill or helper is unavailable, denied, fails or gives an uncertain result, stop and report any known created ID. Do not reconstruct the sequence, reroute the call, substitute replacement or retry creation.
 
 {{ if and .modules.opencode (eq .role "personal") }}
 ## ADR Planning Context

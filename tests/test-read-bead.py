@@ -51,11 +51,32 @@ def action_decision(rules, action, resource):
 
 for role, (filename, architect) in roles.items():
     rules = ordered_rules(role)
-    assert rules[-(2 if architect else 3):] == (
-        [("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny")]
-        if architect else
-        [("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"), ("shell", "read-bead *--expand-dependencies*", "deny")]
-    ), role
+    if role in {"architect", "orchestrator", "worker", "investigator", "reviewer", "integration"}:
+        expected_tail = [
+            ("shell", "wbd create *", "deny"), ("shell", "wbd --json create *", "deny"),
+            ("shell", "wbd new *", "deny"), ("shell", "wbd --json new *", "deny"),
+            ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
+        ]
+        if not architect:
+            expected_tail.append(("shell", "read-bead *--expand-dependencies*", "deny"))
+        if role in {"worker", "investigator", "reviewer", "integration"}:
+            expected_tail.insert(0, ("shell", "write-bead *", "deny"))
+    else:
+        expected_tail = [
+            ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
+            ("shell", "read-bead *--expand-dependencies*", "deny"),
+        ]
+    assert rules[-len(expected_tail):] == expected_tail, role
+    filing_access = role in {"architect", "orchestrator"}
+    assert action_decision(rules, "skill", "write-bead") == ("allow" if filing_access else "deny"), role
+    assert decision(rules, "write-bead example --type task") == ("allow" if filing_access else "deny"), role
+    for resource in (
+        "wbd create example --type task --json", "wbd create --help",
+        "wbd --json create example --type task --json", "wbd --json create --help",
+        "wbd new example --type task --json", "wbd new --help",
+        "wbd --json new example --type task --json", "wbd --json new --help",
+    ):
+        assert decision(rules, resource) == "deny", (role, resource)
     for resource in (
         "wbd show example", "wbd show example --json", "wbd show --json example",
         "wbd show example --brief --json", "wbd show --help", "wbd --json show example",
@@ -74,7 +95,14 @@ for role, (filename, architect) in roles.items():
     unknown_shell = "allow" if role in {"orchestrator", "worker", "reviewer", "integration", "investigator"} else "deny"
     assert decision(rules, "unknown command") == unknown_shell, role
     # Model compound scanner resources; this is configuration matching, not host enforcement.
-    assert any(decision(rules, part) == "deny" for part in ("wbd --help", "wbd --json show example")), role
+    assert decision(rules, "wbd --json show example") == "deny", role
+    for resource in (
+        "wbd create example --type task",
+        "wbd --json create example --type task",
+        "wbd new example --type task",
+        "wbd --json new example --type task",
+    ):
+        assert decision(rules, resource) == "deny", (role, resource)
     unrelated = "allow" if role in {"architect", "orchestrator", "worker", "reviewer", "integration", "investigator"} else "deny"
     assert decision(rules, "wbd scope show active --json") == unrelated, role
     assert decision(rules, "wbd comments example --json") == unrelated, role
