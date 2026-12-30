@@ -257,7 +257,7 @@ assert cli["session"] == {
 }
 assert cli["animations"] is True
 assert "plugin" not in cli
-assert cli["plugins"] == ["./herdr-opencode", "./herdr-delegates"]
+assert cli["plugins"] == ["./project-focus", "./herdr-opencode", "./herdr-delegates"]
 assert cli["tabs"] == {
     "layout": "horizontal",
     "mode": "auto",
@@ -344,7 +344,7 @@ import sys
 with open(sys.argv[1]) as cli_file:
     cli = json.load(cli_file)
 
-assert "plugins" not in cli
+assert cli["plugins"] == ["./project-focus"]
 assert cli["tabs"]["layout"] == "horizontal"
 PY
   assert_not_contains "$source_dir/dot_config/opencode/cli.json.tmpl" 'system-pink'
