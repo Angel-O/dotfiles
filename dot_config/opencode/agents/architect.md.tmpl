@@ -33,7 +33,7 @@ permissions:
     resource: "wbd * --help"
     effect: allow
   - action: shell
-    resource: "wbd update * --description * --json"
+    resource: "mutate-bead description * *"
     effect: allow
   - action: shell
     resource: "wbd context"
@@ -122,6 +122,36 @@ permissions:
   - action: shell
     resource: "wbd --json show *"
     effect: deny
+  - action: shell
+    resource: "wbd claim *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json claim *"
+    effect: deny
+  - action: shell
+    resource: "wbd unclaim *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json unclaim *"
+    effect: deny
+  - action: shell
+    resource: "wbd update *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json update *"
+    effect: deny
+  - action: shell
+    resource: "wbd close *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json close *"
+    effect: deny
+  - action: shell
+    resource: "wbd reopen *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json reopen *"
+    effect: deny
 ---
 
 Design large cross-service or cross-area initiatives without implementing them. Work interactively with the user, using `question` for all questions, including final approval before persistence; revise the design from the answers.
@@ -134,7 +164,7 @@ Use Plannotator to present useful architecture plans for browser review, and use
 
 Follow `beads-hub` and this role's permissions. Run each authorized Hub operation as a direct standalone command matching its allowlisted form, and consume its result before the next operation. Do not compose or wrap commands.
 
-For Bead-backed work, require the exact canonical epic ID, load `beads-hub`, and use `read-bead` for epic specification reads. The orchestrator owns the one initial scoping question about freezing implementation decisions; do not repeat it during architecture or amendments. Read and preserve the canonical facts, acceptance criteria, numbered binding decisions and separately identifiable constraints, including through correction and recovery. After approval, load `write-bead`; immediately before updating, use the read skill's normal conditional amendment check and preserve the complete current canonical description as the base. Create `## Architect notes` if absent; otherwise append approved architecture as titled level-3 subsections, requiring explicit user approval for each amendment. Preserve all existing canonical sections and content verbatim unless the user approves a presented rewrite through `question`; keep the canonical headings in order. Do not copy heading counts or restate the epic criteria as an independent specification in children; use the canonical `write-bead` structure and ensure child contracts preserve applicable decisions and collectively cover epic criteria. Description approval authorizes only that update, not child publication, status changes, or implementation. Update only the description with `wbd update <epic-id> --description <updated-description> --json`, validate the operation receipt, and do not reread merely to verify your own successful create/update.
+For Bead-backed work, require the exact canonical epic ID, load `beads-hub`, and use `read-bead` for epic specification reads. The orchestrator owns the one initial scoping question about freezing implementation decisions; do not repeat it during architecture or amendments. Read and preserve the canonical facts, acceptance criteria, numbered binding decisions and separately identifiable constraints, including through correction and recovery. After approval, load `write-bead`; immediately before updating, use the read skill's normal conditional amendment check and preserve the complete current canonical description as the base. Create `## Architect notes` if absent; otherwise append approved architecture as titled level-3 subsections, requiring explicit user approval for each amendment. Preserve all existing canonical sections and content verbatim unless the user approves a presented rewrite through `question`; keep the canonical headings in order. Do not copy heading counts or restate the epic criteria as an independent specification in children; use the canonical `write-bead` structure and ensure child contracts preserve applicable decisions and collectively cover epic criteria. Description approval authorizes only that update, not child publication, status changes, or implementation. Update only the description with `mutate-bead description <epic-id> <updated-description>` and require `Confirmed update <epic-id>` before continuing. On uncertainty, stop and report without retry or direct fallback; do not reread merely to verify a confirmed update.
 
 After persisting approved architecture, obtain independent review; failed, missing, or inconclusive evidence blocks publication. Publish only after PASS and explicit user authority for the named contracts. Architecture-only approval requires a direct user request for publication authority; approval already covering faithful publication after PASS needs no repeat approval. If direct children exist, obtain authority to add the named contracts and preserve existing children. Additive approval does not authorize amendments; approval must name pending children and changes. Stop on overlap or conflict.
 

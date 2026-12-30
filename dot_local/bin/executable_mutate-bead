@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Run one single-Bead mutation and confirm its post-state receipt."""
+
+import json
+import re
+import subprocess
+import sys
+
+USAGE = "usage: mutate-bead <claim|unclaim|update|close|reopen> <exact-id> [operation options]\n       mutate-bead description <exact-id> <text>"
+OPERATIONS = {"claim", "unclaim", "update", "close", "reopen"}
+VALUE_OPTIONS = {"--title", "--description", "--priority", "--add-label", "--context", "--status", "--assignee"}
+
+
+def has_json_flag(options):
+    index = 0
+    while index < len(options):
+        option = options[index]
+        key, equals, _ = option.partition("=")
+        if option == "--json":
+            return True
+        if key in VALUE_OPTIONS | {"--reason"} and not equals:
+            index += 2
+        else:
+            index += 1
+    return False
+
+
+def fail(operation, record_id, message, detail=""):
+    suffix = f": {detail.strip()}" if detail.strip() else ""
+    print(f"mutate-bead: {operation} {record_id}: {message}{suffix}", file=sys.stderr)
+    return 1
+
+
+def normalize_priority(value):
+    match = re.fullmatch(r"[Pp]?([0-4])", str(value))
+    return int(match.group(1)) if match else value
+
+
+def requested_fields(options):
+    fields = {}
+    contexts = []
+    labels = []
+    index = 0
+    while index < len(options):
+        option = options[index]
+        if option == "--json":
+            index += 1
+            continue
+        if option == "--contextless":
+            fields["contextless"] = True
+            index += 1
+            continue
+        key, equals, value = option.partition("=")
+        if key in VALUE_OPTIONS:
+            if not equals:
+                if index + 1 >= len(options):
+                    raise ValueError(f"{key} needs a value")
+                value = options[index + 1]
+                index += 1
+            field = key[2:]
+            if field == "context":
+                contexts.append(value)
+            elif field == "add-label":
+                labels.extend(value.split(","))
+            else:
+                fields[field] = value
+        index += 1
+    if contexts:
+        fields["contexts"] = contexts
+    if labels:
+        fields["add_labels"] = labels
+    return fields
+
+
+def check_update(issue, fields):
+    for field in ("title", "description", "status", "assignee"):
+        if field in fields and issue.get(field, "") != fields[field]:
+            return False
+    if "priority" in fields and normalize_priority(issue.get("priority")) != normalize_priority(fields["priority"]):
+        return False
+    if "add_labels" in fields:
+        actual = issue.get("labels") or []
+        if not isinstance(actual, list) or not set(fields["add_labels"]).issubset(actual):
+            return False
+    if "contexts" in fields or "contextless" in fields:
+        labels = issue.get("labels") or []
+        if not isinstance(labels, list):
+            return False
+        actual = {label for label in labels if isinstance(label, str) and label.startswith("ctx:")}
+        expected = set(fields.get("contexts", []))
+        if actual != expected:
+            return False
+    return True
+
+
+def main(args):
+    if not args or args == ["--help"]:
+        print(USAGE, file=sys.stderr if not args else sys.stdout)
+        return 2 if not args else 0
+    operation, *rest = args
+    if operation not in OPERATIONS | {"description"} or not rest:
+        print(USAGE, file=sys.stderr)
+        return 2
+    record_id, *options = rest
+    if not record_id or record_id.startswith("-") or record_id.strip() != record_id or re.search(r"\s", record_id):
+        return fail(operation, record_id or "<missing>", "invalid exact ID")
+    description_form = operation == "description"
+    has_json = not description_form and has_json_flag(options)
+    if description_form:
+        if len(options) != 1:
+            return fail("update", record_id, "description form requires exactly one text argument")
+        operation, options = "update", ["--description", options[0]]
+    try:
+        fields = requested_fields(options) if operation == "update" else {}
+    except ValueError as error:
+        return fail(operation, record_id, str(error))
+    command = ["wbd", operation, record_id, *options]
+    if not has_json:
+        command.append("--json")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True)
+    except OSError as error:
+        return fail(operation, record_id, "could not invoke wbd", str(error))
+    if result.returncode:
+        return fail(operation, record_id, f"wbd exited {result.returncode}", result.stderr)
+    if operation == "reopen" and not result.stdout.strip():
+        return fail(operation, record_id, "empty receipt; possible no-op, change unconfirmed", result.stderr)
+    try:
+        receipt = json.loads(result.stdout)
+        if not isinstance(receipt, list) or len(receipt) != 1 or not isinstance(receipt[0], dict):
+            raise ValueError("expected an array containing exactly one issue object")
+        issue = receipt[0]
+        if issue.get("id") != record_id:
+            raise ValueError("receipt ID does not match requested ID")
+        status = issue.get("status")
+        if operation == "claim":
+            valid = status == "in_progress" and isinstance(issue.get("assignee"), str) and bool(issue["assignee"].strip())
+        elif operation == "unclaim":
+            valid = status == "open" and issue.get("assignee") in (None, "")
+        elif operation == "close":
+            valid = status == "closed"
+        elif operation == "reopen":
+            valid = status == "open"
+        else:
+            valid = check_update(issue, fields)
+        if not valid:
+            raise ValueError("receipt post-state does not match requested operation")
+    except (ValueError, TypeError, json.JSONDecodeError) as error:
+        return fail(operation, record_id, "receipt is unconfirmed", f"{error}; {result.stderr.strip()}")
+    print(f"Confirmed {operation} {record_id}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

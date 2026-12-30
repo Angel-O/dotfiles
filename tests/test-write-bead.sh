@@ -66,7 +66,7 @@ allowed = {
     ("shell", '"wbd --json comments delete * *"'),
     ("shell", '"wbd --help"'),
     ("shell", '"wbd * --help"'),
-    ("shell", '"wbd update * --description * --json"'),
+    ("shell", '"mutate-bead description * *"'),
     ("shell", '"wbd list *"'),
     ("shell", '"wbd scope show *"'),
     ("shell", '"wbd scope active --json"'),
@@ -127,6 +127,7 @@ for command in (
     "wbd dep add child epic --type parent-child --json",
     "wbd dep add child prerequisite --json --type blocks",
     "wbd dep add child prerequisite --type blocks --json",
+    "mutate-bead description epic text",
 ):
     assert authorized(command), command
 for command in (
@@ -174,6 +175,8 @@ for command in (
     "wbd link epic HEAD",
     "wbd update epic --context registered --json",
     "wbd update epic --status closed --json",
+    "wbd update epic --description text --json",
+    "wbd --json update epic --description text",
     "echo unrelated",
     "cat /etc/hosts",
     "rm unrelated",
@@ -182,6 +185,9 @@ for command in (
     "env wbd context",
 ):
     assert authorized(command) == False, command
+for operation in ("claim", "unclaim", "update", "close", "reopen"):
+    for command in (f"wbd {operation} item --json", f"wbd --json {operation} item"):
+        assert not authorized(command), command
 
 assert launcher.index('source "$local_env"') < launcher.index('export PLANNOTATOR_DATA_DIR=')
 PY
@@ -196,6 +202,7 @@ printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/decomposition-rule
 
 echo 'architect publication contract and managed decomposition manifest: PASS'
 python3 "$source_dir/tests/test-write-bead-helper.py"
+python3 "$source_dir/tests/test-mutate-bead.py"
 
 test ! -e "$source_dir/dot_config/opencode/commands/materialize-epic.md.tmpl"
 grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoiremove.tmpl"
@@ -205,12 +212,14 @@ for fixture in work external-opencode-beads; do
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
   printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
+  printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
 done
 
 managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" --cache "$cache" --exclude externals --include files)
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
 ! printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
+! printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
 
 remove_list=$(chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/external-opencode-beads.toml" <"$source_dir/.chezmoiremove.tmpl")
 printf '%s\n' "$remove_list" | grep -Fxq '.config/opencode/commands/materialize-epic.md'

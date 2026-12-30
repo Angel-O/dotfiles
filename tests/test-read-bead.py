@@ -59,8 +59,34 @@ for role, (filename, architect) in roles.items():
         ]
         if not architect:
             expected_tail.append(("shell", "read-bead *--expand-dependencies*", "deny"))
+        if role == "orchestrator":
+            expected_tail.extend(
+                rule
+                for operation in ("claim", "unclaim", "update", "close", "reopen")
+                for rule in (
+                    ("shell", f"wbd {operation} *", "deny"),
+                    ("shell", f"wbd --json {operation} *", "deny"),
+                )
+            )
+        if role == "architect":
+            expected_tail.extend(
+                rule
+                for operation in ("claim", "unclaim", "update", "close", "reopen")
+                for rule in (
+                    ("shell", f"wbd {operation} *", "deny"),
+                    ("shell", f"wbd --json {operation} *", "deny"),
+                )
+            )
         if role in {"worker", "investigator", "reviewer", "integration"}:
             expected_tail.insert(0, ("shell", "write-bead *", "deny"))
+            expected_tail[1:1] = [("shell", "mutate-bead *", "deny")] + [
+                rule
+                for operation in ("claim", "unclaim", "update", "close", "reopen")
+                for rule in (
+                    ("shell", f"wbd {operation} *", "deny"),
+                    ("shell", f"wbd --json {operation} *", "deny"),
+                )
+            ]
     else:
         expected_tail = [
             ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),

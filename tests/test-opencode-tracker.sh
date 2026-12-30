@@ -10,12 +10,18 @@ personal_config="$root/personal-home/.config/opencode/portable.jsonc"
 mkdir -p "$(dirname "$config")"
 mkdir -p "$(dirname "$personal_config")"
 installer="$root/installer.sh"
+rendered_task="$root/orchestrate-task.md"
+rendered_epic="$root/orchestrate-epic.md"
 chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/work.toml" \
   <"$source_dir/dot_config/opencode/portable.jsonc.tmpl" >"$config"
 chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" \
   <"$source_dir/dot_config/opencode/portable.jsonc.tmpl" >"$personal_config"
 chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/work.toml" \
   <"$source_dir/run_before_07-install-opencode-tracker.sh.tmpl" >"$installer"
+chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/work.toml" \
+  <"$source_dir/dot_config/opencode/commands/orchestrate-task.md.tmpl" >"$rendered_task"
+chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/work.toml" \
+  <"$source_dir/dot_config/opencode/commands/orchestrate-epic.md.tmpl" >"$rendered_epic"
 sh -n "$installer"
 
 python3 - "$config" "$personal_config" "$source_dir/.chezmoidata.toml" "$source_dir/renovate.json" <<'PY'
@@ -125,7 +131,7 @@ launcher="$source_dir/dot_local/bin/executable_herdr-agent-launch"
 grep -Fq -- '--arg session "$session_id"' "$launcher"
 grep -Fq 'session_id:$session' "$launcher"
 grep -Fq 'orchestration-tracking.launch' "$launcher"
-if grep -Fq 'wbd claim' "$launcher"; then
+if grep -Fq -e 'wbd claim' -e 'mutate-bead claim' "$launcher"; then
   printf 'generic Herdr launcher must not perform Hub claims.\n' >&2
   exit 1
 fi
@@ -149,8 +155,8 @@ grep -Fq 'tracking_report' "$source_dir/dot_config/opencode/commands/tracking-re
 grep -Fq 'tracking_report({ bead?, sessions?, from?, to? })' "$source_dir/dot_config/opencode/commands/tracking-report.md"
 python3 - "$source_dir/dot_config/opencode/agents/orchestrator.md.tmpl" \
   "$source_dir/dot_config/opencode/agents/architect.md.tmpl" \
-  "$source_dir/dot_config/opencode/commands/orchestrate-epic.md.tmpl" \
-  "$source_dir/dot_config/opencode/commands/orchestrate-task.md.tmpl" \
+  "$rendered_epic" \
+  "$rendered_task" \
   "$source_dir/dot_config/opencode/commands/tracking-report.md" \
   "$source_dir/dot_config/opencode/modify_AGENTS.md.tmpl" \
   "$source_dir/docs/opencode-agent-orchestration.md" <<'PY'
@@ -160,7 +166,7 @@ import sys
 orchestrator, architect, command, task_command, report, agents, docs = (
     Path(path).read_text() for path in sys.argv[1:]
 )
-claim_invariant = "For every Bead-backed primary launch, the orchestrator must run `wbd claim <id> --json` for the exact Bead being started before sending that lane's first work prompt."
+claim_invariant = "Before every Bead-backed primary launch's first work prompt, use `mutate-bead claim <id>` for the exact Bead being started."
 assert claim_invariant in orchestrator
 assert "Tracker selection and `--tracking-bead` provide local session attribution only; they do not claim a Bead or change Hub status." in orchestrator
 assert "Do not claim reviewer or integration lanes." in orchestrator
@@ -169,16 +175,25 @@ def branch(text, start, end):
     return text[text.index(start):text.index(end, text.index(start))]
 
 assert "exactly one concrete task, bug, feature, or chore" in task_command
-assert "wbd claim <bead-id> --json" in task_command
-assert "that exact Bead" in task_command
+new_task_dispatch = branch(task_command, "If normal discussion created", "Do not treat the shell notification")
+assert "mutate-bead claim <bead-id>" in new_task_dispatch
+assert new_task_dispatch.index("mutate-bead claim <bead-id>") < new_task_dispatch.index('herdr agent prompt <worker-name> "<contract>" --wait')
+assert "that exact Bead" in new_task_dispatch
 assert "worker worktree <worker-name> <absolute-delivery-worktree-path>" in task_command
 task_bead_dispatch = branch(task_command, "For an explicitly supplied concrete Bead", "After worker handoff")
-assert "wbd claim <bead-id> --json" in task_bead_dispatch
-assert task_bead_dispatch.index("wbd claim <bead-id> --json") < task_bead_dispatch.index('herdr agent prompt <worker-name> "<contract>" --wait')
+assert "mutate-bead claim <bead-id>" in task_bead_dispatch
+assert task_bead_dispatch.index("mutate-bead claim <bead-id>") < task_bead_dispatch.index('herdr agent prompt <worker-name> "<contract>" --wait')
 assert "For an epic, treat the epic as a coordination container and never assign its implementation directly to a worker." in command
+architect_dispatch = branch(command, "If the user selects architecture", "Follow the architect identity")
+assert "mutate-bead claim <bead-id>" in architect_dispatch
+assert architect_dispatch.index("mutate-bead claim <bead-id>") < architect_dispatch.index('herdr agent prompt <architect-name> "<design-prompt>" --wait')
+child_dispatch = branch(command, "For each concrete Bead selected", "Do not treat notification")
+assert "mutate-bead claim <bead-id>" in child_dispatch
+assert child_dispatch.index("mutate-bead claim <bead-id>") < child_dispatch.index('herdr agent prompt <worker-name> "<contract>" --wait')
+assert "wbd claim <bead-id> --json" not in task_command + command
 assert "never bulk-claim children" in command
 assert "selected concrete Bead" in command
-assert "wbd claim <id> --json" in docs
+assert "mutate-bead claim <id>" in docs
 assert "tracking_bead_select({ beadID })` and the launcher's `--tracking-bead` option are local session attribution" in docs
 assert "generic Herdr launcher remains responsible for lane, worktree, and tracker plumbing only; it does not perform Hub claims" in docs
 assert "tracking_bead_created({ beadID })" in orchestrator

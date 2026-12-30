@@ -45,6 +45,16 @@ assert actual == [
     ("shell", '"wbd show *"', "deny"),
     ("shell", '"wbd --json show *"', "deny"),
     ("shell", '"read-bead *--expand-dependencies*"', "deny"),
+    ("shell", '"wbd claim *"', "deny"),
+    ("shell", '"wbd --json claim *"', "deny"),
+    ("shell", '"wbd unclaim *"', "deny"),
+    ("shell", '"wbd --json unclaim *"', "deny"),
+    ("shell", '"wbd update *"', "deny"),
+    ("shell", '"wbd --json update *"', "deny"),
+    ("shell", '"wbd close *"', "deny"),
+    ("shell", '"wbd --json close *"', "deny"),
+    ("shell", '"wbd reopen *"', "deny"),
+    ("shell", '"wbd --json reopen *"', "deny"),
 ]
 assert text.count("  - action: orchestration_tracking\n    resource: \"*\"\n    effect: allow") == 1
 assert "  - action: tool\n" not in frontmatter
@@ -102,6 +112,7 @@ assert ("*", "*", "deny") in rules
 assert ("shell", "*", "deny") in rules
 assert ("shell", "wbd list *", "allow") in rules
 assert ("shell", "wbd scope show *", "allow") in rules
+assert ("shell", "mutate-bead description * *", "allow") in rules
 
 def allowed(command):
     decision = "ask"
@@ -133,6 +144,7 @@ for command in (
     "wbd scope add bead-123 --json",
     "write-bead example --type task --json",
     "wbd dep add child parent --type parent-child --json",
+    "mutate-bead description epic text",
 ):
     assert allowed(command), command
 
@@ -152,10 +164,17 @@ for command in (
     "wbd scope activate viewer-harmony --json",
     "wbd scope remove bead-123 --json",
     "wbd claim bead-123 --json",
+    "wbd --json claim bead-123",
     "git status",
     "echo unrelated",
 ):
     assert not allowed(command), command
+for operation in ("claim", "unclaim", "update", "close", "reopen"):
+    assert not allowed(f"wbd {operation} bead-123 --json")
+    assert not allowed(f"wbd --json {operation} bead-123")
+    assert not allowed(f"wbd {operation} --help")
+    assert not allowed(f"wbd --json {operation} --help")
+assert not allowed("wbd update epic --description text --json")
 
 # Existing publication permissions remain explicit and unchanged.
 assert ("shell", "wbd scope add *", "allow") in rules

@@ -474,6 +474,16 @@ contracts = {
         ("shell", '"wbd show *"', "deny"),
         ("shell", '"wbd --json show *"', "deny"),
         ("shell", '"read-bead *--expand-dependencies*"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
     ]),
     "integration": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -487,6 +497,17 @@ contracts = {
         ("skill", "terminal-mermaid", "deny"),
         ("skill", "write-bead", "deny"),
         ("shell", '"write-bead *"', "deny"),
+        ("shell", '"mutate-bead *"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
         ("shell", '"wbd create *"', "deny"),
         ("shell", '"wbd --json create *"', "deny"),
         ("shell", '"wbd new *"', "deny"),
@@ -507,6 +528,17 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("skill", "write-bead", "deny"),
         ("shell", '"write-bead *"', "deny"),
+        ("shell", '"mutate-bead *"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
         ("shell", '"wbd create *"', "deny"),
         ("shell", '"wbd --json create *"', "deny"),
         ("shell", '"wbd new *"', "deny"),
@@ -529,6 +561,17 @@ contracts = {
         ("subagent", "scope-complexity-reviewer", "allow"),
         ("subagent", "code-style-reviewer", "allow"),
         ("shell", '"write-bead *"', "deny"),
+        ("shell", '"mutate-bead *"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
         ("shell", '"wbd create *"', "deny"),
         ("shell", '"wbd --json create *"', "deny"),
         ("shell", '"wbd new *"', "deny"),
@@ -571,6 +614,17 @@ contracts = {
         ("subagent", "test-scope-reviewer", "allow"),
         ("edit", '"*"', "allow"),
         ("shell", '"write-bead *"', "deny"),
+        ("shell", '"mutate-bead *"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
         ("shell", '"wbd create *"', "deny"),
         ("shell", '"wbd --json create *"', "deny"),
         ("shell", '"wbd new *"', "deny"),
@@ -590,7 +644,7 @@ contracts = {
         ("shell", '"wbd --json comments delete * *"', "allow"),
         ("shell", '"wbd --help"', "allow"),
         ("shell", '"wbd * --help"', "allow"),
-        ("shell", '"wbd update * --description * --json"', "allow"),
+        ("shell", '"mutate-bead description * *"', "allow"),
         ("shell", '"wbd context"', "allow"),
         ("shell", '"wbd list *"', "allow"),
         ("shell", '"wbd scope show *"', "allow"),
@@ -620,6 +674,16 @@ contracts = {
         ("shell", '"wbd --json new *"', "deny"),
         ("shell", '"wbd show *"', "deny"),
         ("shell", '"wbd --json show *"', "deny"),
+        ("shell", '"wbd claim *"', "deny"),
+        ("shell", '"wbd --json claim *"', "deny"),
+        ("shell", '"wbd unclaim *"', "deny"),
+        ("shell", '"wbd --json unclaim *"', "deny"),
+        ("shell", '"wbd update *"', "deny"),
+        ("shell", '"wbd --json update *"', "deny"),
+        ("shell", '"wbd close *"', "deny"),
+        ("shell", '"wbd --json close *"', "deny"),
+        ("shell", '"wbd reopen *"', "deny"),
+        ("shell", '"wbd --json reopen *"', "deny"),
     ]),
 }
 
@@ -1805,7 +1869,7 @@ cmp -s "$source_dir/.chezmoitemplates/write-bead.md" "$personal_beads_home/.conf
 for command in orchestrate-task orchestrate-epic; do
   assert_contains "$personal_beads_home/.config/opencode/commands/$command.md" 'agent: orchestrator'
 done
-assert_contains "$personal_beads_home/.config/opencode/commands/orchestrate-task.md" 'wbd claim <bead-id> --json'
+assert_contains "$personal_beads_home/.config/opencode/commands/orchestrate-task.md" 'mutate-bead claim <bead-id>'
 assert_contains "$personal_beads_home/.config/opencode/commands/orchestrate-epic.md" 'For an epic, treat the epic as a coordination container and never assign its implementation directly to a worker.'
 test ! -e "$personal_beads_home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
 assert_contains "$personal_beads_home/.config/opencode/AGENTS.md" 'Preserve personal Beads guidance.'
@@ -2039,6 +2103,7 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/testing-rules/SKILL.md
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
+.local/bin/mutate-bead
 .local/bin/read-bead
 .local/bin/write-bead
 EOF
@@ -2111,6 +2176,7 @@ Remove this stale managed block.
 EOF
 apply_fixture beads-integration-disabled
 test ! -e "$integration_disabled_home/.local/bin/wbd"
+test ! -e "$integration_disabled_home/.local/bin/mutate-bead"
 test ! -e "$integration_disabled_home/.local/bin/wbv"
 test ! -e "$integration_disabled_home/.config/opencode/skills/work-beads/SKILL.md"
 test ! -e "$integration_disabled_home/.config/opencode/skills/beads-hub/SKILL.md"
