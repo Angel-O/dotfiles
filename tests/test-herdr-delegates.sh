@@ -371,6 +371,7 @@ from pathlib import Path
 text = Path(sys.argv[1]).read_text()
 assert '"./herdr-opencode",' in text
 assert '"./herdr-delegates"' in text
+assert '"./project-focus"' in text
 assert text.index('"./herdr-opencode"') < text.index('"./herdr-delegates"')
 assert '{{ if .modules.herdr }}' in text and '{{ end }}' in text
 PY
@@ -387,8 +388,8 @@ import json
 import sys
 from pathlib import Path
 enabled, disabled = map(lambda path: json.loads(Path(path).read_text()), sys.argv[1:])
-assert enabled["plugins"] == ["./herdr-opencode", "./herdr-delegates"]
-assert "plugins" not in disabled
+assert enabled["plugins"] == ["./project-focus", "./herdr-opencode", "./herdr-delegates"]
+assert disabled["plugins"] == ["./project-focus"]
 PY
 
 echo 'Herdr delegate navigation behavior and load gating: PASS'

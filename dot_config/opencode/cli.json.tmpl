@@ -23,11 +23,12 @@
     "new_location": "launch",
     "permissions": "prompt"
   },
-  "animations": true{{ if .modules.herdr }},
+  "animations": true,
   "plugins": [
+    "./project-focus"{{ if .modules.herdr }},
     "./herdr-opencode",
-    "./herdr-delegates"
-  ]{{ end }},
+    "./herdr-delegates"{{ end }}
+  ],
   "tabs": {
     "layout": "horizontal",
     "mode": "auto",
