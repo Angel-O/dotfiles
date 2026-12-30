@@ -34,6 +34,7 @@ quota_version = plugin_pins["quota"]
 renovate = json.load(open(sys.argv[4]))
 assert "plugin" not in portable
 assert portable["experimental"] == {
+    "side_threads": True,
     "todo": True,
     "subagent_depth": 2,
     "background_compaction": True,
