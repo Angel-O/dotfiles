@@ -17,6 +17,9 @@ scripts/**
 # Project-local OpenCode commands are intentionally not portable configuration.
 .opencode
 .opencode/**
+# Local OpenCode instructions must never be deployed into the home directory.
+opencode.json
+project_focus.md
 {{- if not .modules.ghostty }}
 .config/ghostty/**
 run_once_after_25-migrate-ghostty-config.sh
@@ -84,6 +87,7 @@ run_once_after_25-migrate-ghostty-config.sh
 .config/opencode/skills/write-bead
 .config/opencode/skills/write-bead/**
 .local/bin/write-bead
+.local/bin/mutate-bead
 {{- end }}
 
 {{- if or (not .modules.opencode) (not .modules.herdr) }}
