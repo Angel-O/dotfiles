@@ -11,6 +11,6 @@ Identify the exact key and requested value. Check the current OpenCode server sc
 
 Use `~/.config/opencode/portable.jsonc` for server settings and `~/.config/opencode/cli.json` for CLI/TUI settings. **Examples:** `experimental.side_threads` is a server setting; `experimental.new-designs` is a CLI/TUI setting.
 
-If the ownership evidence is missing or conflicting, or the requested value is unclear, ask the user before writing. In particular, a request to change `side_threads` does not say whether to enable or disable it; do not guess.
+If the setting, its ownership, or the requested value is unclear, ask the user before writing. Never guess.
 
 Edit only the requested value in the relevant managed live file, preserving unrelated content. Do not read or edit `~/.config/opencode/opencode.jsonc`, secrets, authentication, provider-local data, or repository templates. Do not make custom-agent changes.
