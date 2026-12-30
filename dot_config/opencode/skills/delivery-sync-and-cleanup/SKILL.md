@@ -10,6 +10,9 @@ after the router verifies the PR and provides its full URL and runtime-recorded
 reference checkout and delivery environments. For successful local-commit
 closeout, use only the cleanup section; do not run reference synchronization.
 Do not infer missing identities or reconstruct the helpers' shell sequencing.
+For a verified native GitHub stack, use the stack target and all verified
+member result SHAs supplied by the router; the ordinary per-PR base may be an
+intermediate branch and is not the synchronization target.
 
 ## Synchronization
 
@@ -26,6 +29,54 @@ and the merge result in the fetched base history before the single
 fast-forward-only pull. Reuse a recorded successful sync for the same
 repository/PR; never repeat the pull. Report a nonzero result as a synchronization
 failure and do not offer cleanup.
+
+For a native stack, synchronization is stack-specific:
+
+1. Require the router's verified REST stack identity, membership, repository,
+   target, and full result SHA for every relevant merged PR. The PR endpoint is
+   `GET /repos/{owner}/{repo}/pulls/{pull_number}`; its `.stack` object supplies
+   `.id`, `.number`, `.size`, `.position`, and `.base.ref`. Use `.stack.number`
+   for `GET /repos/{owner}/{repo}/stacks/{stack_number}`. Cross-check stack
+   `.id`, `.number`, and `.base.ref` against the PR `.stack` values, and use
+   stack `.pull_requests[].number` only for membership. Do not treat the
+   member-array order as stack order: order by the individually fetched full
+   PRs' one-based `.stack.position`, checked against `.stack.size`; position 1
+   is the bottom. A null PR `.stack.base.sha` does not invalidate the verified
+   `.stack.base.ref`. Do not take an individual merge result from a stack
+   summary member.
+   2. Verify each relevant individual full PR's `.merged`, `.merged_at`, and
+   full 40-hex `.merge_commit_sha`, along with its stack identity and position.
+   The bottom PR's ordinary `.base.ref` must equal the stack `.base.ref`. Pass
+   that bottom PR's full URL to the existing helper. Preserve each relevant
+   PR's own exact `.merge_commit_sha` for its later correlation.
+   3. Confirm the recorded reference checkout is clean and on the stack target.
+   Fetch the target from `origin` and require each relevant full PR result SHA
+   to be an ancestor of the fetched target commit. Any missing/unreachable
+   result, unsafe checkout, or fetch failure blocks synchronization and all new
+   correlations. Do not use an intermediate base, PR head, stack tip, or guessed
+   SHA in place of the target or a reported result.
+   4. If no successful synchronization is recorded for this repository and stack,
+   invoke `sync-reference` exactly once with the verified bottom PR URL and
+   recorded reference checkout. Its existing contract revalidates that PR,
+   fetches its base, verifies its merge result and current checkout ancestry,
+   and performs one fast-forward-only pull. Do not replace, wrap, or modify the
+   helper for stack handling. If synchronization is already confirmed, do not
+   invoke it again.
+   5. Before correlation, require every relevant result locally reachable from
+   the recorded checkout after the successful sync (or confirmed prior sync).
+   The router then invokes the existing `closeout.sh <item> --commit <full-PR-
+   result-SHA> <stack-target>` interface only for outstanding, verified
+   concrete associations. That helper checks local ancestry and does not fetch.
+   A result or correlation failure leaves prior successes intact, reports
+   completed and pending phases, and blocks cleanup.
+
+An already-up-to-date target is not a reason to repeat a recorded successful
+sync. On resumption, reuse verified completed member correlations and local
+reachability, and process only outstanding members; closed Bead status alone
+does not establish that its correlation succeeded. Do not offer cleanup until
+every required stack correlation succeeds. Once they do, retain the usual
+eligibility, exact-target consent, and disposal safeguards below. Ordinary PR
+and local-integration synchronization and cleanup behavior is unchanged.
 
 ## Consent-based Herdr cleanup
 

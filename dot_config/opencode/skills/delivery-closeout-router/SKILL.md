@@ -24,13 +24,84 @@ missing, or verification fails, report **closeout pending** (or the exact
 verification failure) and do not correlate, synchronize, or offer cleanup.
 Record the verified PR URL, repository, merge SHA, and base for this run.
 
+### Native GitHub stack exception
+
+Before routing a merged PR through ordinary PR closeout, check whether GitHub
+reports native stack identity for it. Keep ordinary PR verification above for
+the non-stack route; for stack verification, use the documented full REST PR
+response, not `gh pr view` summary field names:
+
+```sh
+gh api repos/{owner}/{repo}/pulls/{pull_number}
+gh api repos/{owner}/{repo}/stacks/{stack_number}
+```
+
+In the individual PR response, read `.stack.id`, `.stack.number`,
+`.stack.size`, `.stack.position`, and `.stack.base.ref`. Use that PR's
+`.stack.number` for the stack endpoint. In the stack response, read `.id`,
+`.number`, `.base.ref`, and the member numbers in `.pull_requests[].number`.
+Match stack `.id` and `.number` with PR `.stack.id` and `.stack.number`;
+match the recorded repository and `.base.ref` across the PR stack object and
+stack response. Require the queried PR number in the member-number set and
+verify its recorded repository. Do not rely on the member array's order:
+individually fetch each relevant full PR and use its one-based
+`.stack.position` to establish order (position 1 is the bottom). Validate
+positions against `.stack.size` and the member set, including unique positions
+in the expected range. Do not use `.stack.base.sha`; it may be null while the
+stack target reference is valid.
+
+A branch chain without verified native stack metadata remains on the ordinary
+route. If stack metadata is present but the identity, target, repository, or
+membership cannot be verified, stop the affected stack closeout; do not fall
+back to ordinary closeout.
+
+For every relevant member number, fetch the individual full PR response from
+`GET /repos/{owner}/{repo}/pulls/{pull_number}`. Verify its stack identity,
+position, repository, `.merged` is true, non-empty `.merged_at`, and a full
+40-hex `.merge_commit_sha`. Do not use summary member objects to establish
+individual merge results. Verify each relevant concrete delivery association
+using the existing authoritative tracking evidence and runtime ledger; ordered
+membership does not assign a Bead or establish delivery association. Do not
+infer missing PR results, associations, or membership. The stack target is
+`.stack.base.ref`, not an individual PR's ordinary `.base.ref`, an intermediate
+base, head branch, or stack tip. The bottom PR's ordinary `.base.ref` must
+equal the stack target. Require every relevant member result to be reachable
+from that target before changing the recorded reference checkout.
+
+The position-1 (bottom) member must itself be a verified merged PR whose
+ordinary `.base.ref` is the stack target. After all relevant results are verified on the
+target, synchronize once using that bottom PR and the recorded reference
+checkout through `delivery-sync-and-cleanup`. Then, from the synchronized
+checkout, use the existing commit variant once for each outstanding,
+individually verified concrete association, passing that item's own full PR
+result SHA and the stack target branch:
+
+```sh
+skills/beads-hub-closeout/closeout.sh <private-work-item-id> --commit <full-PR-result-SHA> <stack-target>
+```
+
+This is a merged delivery for later phases. Reuse confirmed successful
+operations and synchronization from runtime evidence; a closed status alone
+does not prove successful closeout. In particular, resuming a stack whose
+bottom item was already successfully closed and whose target was successfully
+synchronized must process only outstanding members, without another pull or
+relinking the completed item. Do not use the ordinary per-PR closeout variant
+for stack members. A failed correlation leaves completed work intact, reports
+the completed and pending phases, and blocks cleanup. Preserve the existing
+eligibility and consent checks after all required operations succeed.
+
 ```mermaid
 flowchart TD
   R["Accepted delivery"] --> M{"Local integration commit or merged PR?"}
   M -->|local commit| L["beads-hub-closeout --commit exact SHA and recorded branch"]
   M -->|merged PR| V["Verify PR state and actual base"]
+  V -->|merged| N{"Verified native stack?"}
+  N -->|yes| NS["Verify ordered stack, target, results, and associations"]
+  N -->|no metadata| T{"Tracking context sufficient?"}
+  NS -->|verified| NT["Sync once on bottom PR; correlate outstanding items by exact result SHA"]
+  NS -->|unverified| P
+  NT -->|required operations succeed| C
   V -->|not merged / invalid| P["Report closeout pending"]
-  V -->|merged| T{"Tracking context sufficient?"}
   T -->|Bead-backed| H["Close each verified child not already successfully closed locally"]
   T -->|verified non-Bead| S["Synchronize once per repository/PR"]
   T -->|unresolved| Q["Report blocker; stop"]
