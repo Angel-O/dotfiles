@@ -80,7 +80,6 @@ export default Plugin.define({
             <box
               flexDirection="row"
               gap={1}
-              paddingLeft={2}
               onMouseUp={async (event: any) => {
                 if (event.button !== 0) return
                 event.preventDefault()
