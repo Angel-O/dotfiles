@@ -32,44 +32,62 @@ permissions:
   - action: skill
     resource: write-bead
     effect: deny
+  - action: skill
+    resource: "ponytail"
+    effect: deny
+  - action: skill
+    resource: "beads-hub"
+    effect: deny
+  - action: skill
+    resource: "beads-hub-closeout"
+    effect: deny
+  - action: skill
+    resource: "delivery-closeout-router"
+    effect: deny
+  - action: skill
+    resource: "read-bead"
+    effect: deny
+  - action: shell
+    resource: "write-bead"
+    effect: deny
   - action: shell
     resource: "write-bead *"
+    effect: deny
+  - action: shell
+    resource: "wbd"
+    effect: deny
+  - action: shell
+    resource: "wbd *"
+    effect: deny
+  - action: shell
+    resource: "wbv"
+    effect: deny
+  - action: shell
+    resource: "wbv *"
+    effect: deny
+  - action: shell
+    resource: "bd"
+    effect: deny
+  - action: shell
+    resource: "bd *"
+    effect: deny
+  - action: shell
+    resource: "bv"
+    effect: deny
+  - action: shell
+    resource: "bv *"
+    effect: deny
+  - action: shell
+    resource: "br"
+    effect: deny
+  - action: shell
+    resource: "br *"
     effect: deny
   - action: shell
     resource: "mutate-bead *"
     effect: deny
   - action: shell
     resource: "*/mutate-bead *"
-    effect: deny
-  - action: shell
-    resource: "wbd claim *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json claim *"
-    effect: deny
-  - action: shell
-    resource: "wbd unclaim *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json unclaim *"
-    effect: deny
-  - action: shell
-    resource: "wbd update *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json update *"
-    effect: deny
-  - action: shell
-    resource: "wbd close *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json close *"
-    effect: deny
-  - action: shell
-    resource: "wbd reopen *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json reopen *"
     effect: deny
   - action: shell
     resource: "*/wbd claim *"
@@ -102,25 +120,10 @@ permissions:
     resource: "*/wbd --json reopen *"
     effect: deny
   - action: shell
-    resource: "wbd create *"
+    resource: "read-bead"
     effect: deny
   - action: shell
-    resource: "wbd --json create *"
-    effect: deny
-  - action: shell
-    resource: "wbd new *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json new *"
-    effect: deny
-  - action: shell
-    resource: "wbd show *"
-    effect: deny
-  - action: shell
-    resource: "wbd --json show *"
-    effect: deny
-  - action: shell
-    resource: "read-bead *--expand-dependencies*"
+    resource: "read-bead *"
     effect: deny
 ---
 

@@ -60,7 +60,6 @@ scope_rules = re.findall(
 )
 assert scope_rules == [
     ('"*"', '"*"', 'deny'),
-    ('skill', 'ponytail', 'allow'),
     ('skill', 'testing-rules', 'allow'),
     ('shell', '"wbd show *"', 'deny'),
     ('shell', '"wbd --json show *"', 'deny'),
@@ -95,7 +94,6 @@ assert style_rules == [
     ('glob', '"*"', 'allow'),
     ('grep', '"*"', 'allow'),
     ('external_directory', '"*"', 'allow'),
-    ('skill', 'ponytail', 'allow'),
     ('shell', '"git -C * status --short --branch"', 'allow'),
     ('shell', '"git -C * diff --"', 'allow'),
     ('shell', '"git -C * diff --cached --"', 'allow'),
@@ -113,7 +111,6 @@ def allowed(action, resource):
 worktree = "/workspace/task"
 assert allowed("external_directory", worktree)
 assert allowed("read", worktree + "/docs/STYLE_RULES.md")
-assert allowed("skill", "ponytail")
 assert not allowed("skill", "some-project-skill")
 for command in (
     f"git -C {worktree} status --short --branch",
@@ -128,7 +125,7 @@ for command in (
 ):
     assert not allowed("shell", command), command
 style_body = " ".join(style_text.split("---", 2)[2].split())
-for phrase in ("Load `ponytail` before reviewing", "assigned worktree path supplied in the invocation",
+for phrase in ("assigned worktree path supplied in the invocation",
                "read-only Git status and diff commands", "project style guidance",
                "Do not assume any particular style-rule file", "do not modify the worktree",
                "`PASS`, `FAIL`, or `NOT APPLICABLE`", "**bold**",
@@ -142,7 +139,6 @@ gate_rules = re.findall(
 assert gate_rules == [
     ('"*"', '"*"', 'deny'),
     ('skill', 'ponytail', 'allow'),
-    ('skill', 'beads-hub', 'allow'),
     ('skill', 'scope-complexity-rules', 'allow'),
     ('skill', 'read-bead', 'allow'),
     ('shell', '"read-bead *"', 'allow'),

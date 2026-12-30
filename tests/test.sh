@@ -444,6 +444,7 @@ assert_agent_contracts() {
   python3 - "$directory" <<'PY'
 import re
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 directory = Path(sys.argv[1])
@@ -751,6 +752,7 @@ contracts = {
     ]),
 }
 
+all_permissions = {}
 for name, (mode, expected) in contracts.items():
     text = (directory / f"{name}.md").read_text()
     frontmatter = text.split("---", 2)[1]
@@ -767,7 +769,48 @@ for name, (mode, expected) in contracts.items():
             re.MULTILINE,
         )
     ]
+    if name in {"integration", "investigator", "reviewer", "worker"}:
+        start = expected.index(("shell", '"write-bead *"', "deny"))
+        tail = [
+            ("skill", '"ponytail"', "deny"),
+            ("skill", '"beads-hub"', "deny"),
+            ("skill", '"beads-hub-closeout"', "deny"),
+            ("skill", '"delivery-closeout-router"', "deny"),
+        ]
+        if name == "integration":
+            tail.append(("skill", '"read-bead"', "deny"))
+        tail.extend([
+            ("shell", '"write-bead"', "deny"),
+            ("shell", '"write-bead *"', "deny"),
+            ("shell", '"wbd"', "deny"), ("shell", '"wbd *"', "deny"),
+            ("shell", '"wbv"', "deny"), ("shell", '"wbv *"', "deny"),
+            ("shell", '"bd"', "deny"), ("shell", '"bd *"', "deny"),
+            ("shell", '"bv"', "deny"), ("shell", '"bv *"', "deny"),
+            ("shell", '"br"', "deny"), ("shell", '"br *"', "deny"),
+            ("shell", '"mutate-bead *"', "deny"),
+            ("shell", '"*/mutate-bead *"', "deny"),
+        ])
+        tail.extend(
+            rule
+            for operation in ("claim", "unclaim", "update", "close", "reopen")
+            for rule in (
+                ("shell", f'"*/wbd {operation} *"', "deny"),
+                ("shell", f'"*/wbd --json {operation} *"', "deny"),
+            )
+        )
+        if name == "integration":
+            tail.extend([
+                ("shell", '"read-bead"', "deny"),
+                ("shell", '"read-bead *"', "deny"),
+            ])
+        else:
+            tail.append(("shell", '"read-bead *--expand-dependencies*"', "deny"))
+        expected = expected[:start] + tail
+    elif name == "test-scope-reviewer":
+        expected.remove(("skill", "ponytail", "allow"))
     assert actual == expected, (name, actual)
+    all_permissions[name] = actual
+
     if name in {"integration", "reviewer"}:
         assert "create or include diagrams" in text
 
@@ -790,9 +833,33 @@ assert '  - action: subagent\n    resource: "*"\n    effect: deny' in architect
 assert 'resource: planner' not in architect
 assert 'architect: allow' not in orchestrator
 assert 'worker: allow' not in orchestrator
-for name in ("worker", "architect", "reviewer"):
-    identity = (directory / f"{name}.md").read_text().split("---", 2)[2].lower()
-    assert "`ponytail` skill" in identity, name
+for name in ("scope-complexity-reviewer", "code-style-reviewer"):
+    text = (directory / f"{name}.md").read_text()
+    frontmatter = text.split("---", 2)[1]
+    permissions = frontmatter.split("permissions:", 1)[1]
+    all_permissions[name] = [
+        match.groups()
+        for match in re.finditer(
+            r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
+            permissions,
+            re.MULTILINE,
+        )
+    ]
+
+def decision(name, action, resource):
+    result = "ask"
+    for rule_action, pattern, effect in all_permissions[name]:
+        if rule_action.strip('"') in {"*", action} and fnmatchcase(resource, pattern.strip('"')):
+            result = effect
+    return result
+
+ponytail_allowed = {"orchestrator", "architect", "scope-complexity-reviewer"}
+for name in (
+    "orchestrator", "architect", "scope-complexity-reviewer", "worker", "reviewer",
+    "investigator", "integration", "code-style-reviewer", "test-scope-reviewer",
+):
+    expected = "allow" if name in ponytail_allowed else "deny"
+    assert decision(name, "skill", "ponytail") == expected, name
 PY
   for built_in in build plan general explore scout; do
     test ! -e "$directory/$built_in.md"

@@ -9,9 +9,6 @@ permissions:
     resource: ponytail
     effect: allow
   - action: skill
-    resource: beads-hub
-    effect: allow
-  - action: skill
     resource: scope-complexity-rules
     effect: allow
   - action: skill
@@ -38,7 +35,7 @@ permissions:
 ---
 
 Load `ponytail` and `scope-complexity-rules` before assessment. For Bead-backed
-work, also load `beads-hub` and use `read-bead` for supplied persisted task and
+work, load and use `read-bead` for supplied persisted task and
 epic specifications. Assess only candidate findings and context supplied by
 the invoking reviewer. For
 non-Bead work, use the supplied agreed request and worker brief. Do not inspect
