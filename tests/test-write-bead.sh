@@ -41,6 +41,7 @@ for rule in ("DEC-01", "DEC-02", "DEC-03", "DEC-04", "DEC-05"):
 architect = architect_path.read_text()
 worker = worker_path.read_text()
 launcher = launcher_path.read_text()
+write_bead = Path(sys.argv[1]).parents[3] / ".chezmoitemplates/write-bead.md"
 plan_resource = '$HOME/.local/share/plannotator/plans/*'
 for text in (architect, worker):
     assert "/" + "Users/" not in text and "/" + "home/" not in text
@@ -66,7 +67,7 @@ allowed = {
     ("shell", '"wbd --json comments delete * *"'),
     ("shell", '"wbd --help"'),
     ("shell", '"wbd * --help"'),
-    ("shell", '"wbd update * --description * --json"'),
+    ("shell", '"mutate-bead description * *"'),
     ("shell", '"wbd list *"'),
     ("shell", '"wbd scope show *"'),
     ("shell", '"wbd scope active --json"'),
@@ -76,6 +77,10 @@ allowed = {
 }
 assert all((action, resource) in allowed for action, resource, effect in rules if action == "shell" and effect == "allow")
 assert allowed == {(action, resource) for action, resource, effect in rules if action == "shell" and effect == "allow"}
+authoring = write_bead.read_text()
+assert "For an approved description amendment, follow your identity's update command. Do not file a new Bead." in authoring
+assert "`mutate-bead update <id> --description <text>`" in authoring
+assert "`mutate-bead description <epic-id> <text>`" in authoring
 assert ('orchestration_tracking', '"*"', 'allow') in rules
 assert {resource for action, resource, effect in rules if action == "subagent" and effect == "allow"} == {"reviewer"}
 worker_frontmatter = worker.split("---", 2)[1]
@@ -127,6 +132,7 @@ for command in (
     "wbd dep add child epic --type parent-child --json",
     "wbd dep add child prerequisite --json --type blocks",
     "wbd dep add child prerequisite --type blocks --json",
+    "mutate-bead description epic text",
 ):
     assert authorized(command), command
 for command in (
@@ -174,6 +180,11 @@ for command in (
     "wbd link epic HEAD",
     "wbd update epic --context registered --json",
     "wbd update epic --status closed --json",
+    "wbd update epic --description text --json",
+    "wbd --json update epic --description text",
+    "mutate-bead update epic --description text",
+    "mutate-bead --help",
+    "/usr/local/bin/mutate-bead description epic text",
     "echo unrelated",
     "cat /etc/hosts",
     "rm unrelated",
@@ -182,6 +193,17 @@ for command in (
     "env wbd context",
 ):
     assert authorized(command) == False, command
+for operation in ("claim", "unclaim", "update", "close", "reopen"):
+    for command in (
+        f"wbd {operation} item --json", f"wbd --json {operation} item",
+        f"wbd {operation} --help", f"wbd --json {operation} --help",
+        f"/usr/local/bin/wbd {operation} item --json",
+        f"/usr/local/bin/wbd --json {operation} item",
+        f"/usr/local/bin/wbd {operation} --help",
+        f"/usr/local/bin/wbd --json {operation} --help",
+    ):
+        assert not authorized(command), command
+assert not authorized("/usr/local/bin/mutate-bead description epic text")
 
 assert launcher.index('source "$local_env"') < launcher.index('export PLANNOTATOR_DATA_DIR=')
 PY
@@ -196,6 +218,7 @@ printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/decomposition-rule
 
 echo 'architect publication contract and managed decomposition manifest: PASS'
 python3 "$source_dir/tests/test-write-bead-helper.py"
+python3 "$source_dir/tests/test-mutate-bead.py"
 
 test ! -e "$source_dir/dot_config/opencode/commands/materialize-epic.md.tmpl"
 grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoiremove.tmpl"
@@ -205,12 +228,14 @@ for fixture in work external-opencode-beads; do
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
   printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
+  printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
 done
 
 managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" --cache "$cache" --exclude externals --include files)
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/write-bead/SKILL.md'
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
 ! printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
+! printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
 
 remove_list=$(chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/external-opencode-beads.toml" <"$source_dir/.chezmoiremove.tmpl")
 printf '%s\n' "$remove_list" | grep -Fxq '.config/opencode/commands/materialize-epic.md'
