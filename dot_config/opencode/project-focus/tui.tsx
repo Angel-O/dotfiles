@@ -34,7 +34,7 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
 
   return (
     <box flexDirection="column" gap={1} width="100%" height={Math.max(1, Math.floor(terminal().height * 0.8) - 1)} paddingX={3} paddingY={1}>
-      <text selectable={false}>{props.document.path}</text>
+      <text selectable={false} flexShrink={0}>{props.document.path}</text>
       <textarea
         ref={(value: any) => {
           setEditor(value)
@@ -42,8 +42,10 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
         }}
         initialValue={props.document.text}
         flexGrow={1}
+        flexBasis={0}
+        minHeight={0}
       />
-      <text selectable={false}>Ctrl+S saves · Esc closes without saving</text>
+      <text selectable={false} flexShrink={0}>Ctrl+S saves · Esc closes without saving</text>
     </box>
   )
 }
