@@ -32,7 +32,7 @@ The full TEST-01–06 testing manifest is managed as the on-demand `testing-rule
 
 ### Canonical reads
 
-`read-bead` owns canonical delivery, metadata and continuation recovery. Identity files own access/failure policy; managed permissions deny direct show and reserve expanded metadata for the architect. Selection and child-closure remain with their existing command owners. Successful writes use operation receipts, not routine verification rereads. These are agent-tool permissions, not an OS sandbox or global CLI restriction; internal tracking/closeout reads are unchanged.
+`read-bead` owns canonical delivery, metadata and continuation recovery. Identity files own access/failure policy; managed permissions deny direct show and reserve expanded metadata for the architect. Only the orchestrator and architect may file through `write-bead`; managed roles cannot call `wbd create` or `wbd new` directly. Selection and child-closure remain with their existing command owners. Successful writes use operation receipts, not routine verification rereads. These are agent-tool permissions, not an OS sandbox or global CLI restriction; internal tracking/closeout reads are unchanged.
 
 ### Architecture-backed decomposition
 

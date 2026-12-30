@@ -29,6 +29,24 @@ permissions:
   - action: skill
     resource: write-adr
     effect: deny
+  - action: skill
+    resource: write-bead
+    effect: deny
+  - action: shell
+    resource: "write-bead *"
+    effect: deny
+  - action: shell
+    resource: "wbd create *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json create *"
+    effect: deny
+  - action: shell
+    resource: "wbd new *"
+    effect: deny
+  - action: shell
+    resource: "wbd --json new *"
+    effect: deny
   - action: shell
     resource: "wbd show *"
     effect: deny
