@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,6 +18,9 @@ def main():
         raise AssertionError("singleton array baseline unexpectedly behaved like an object")
     except TypeError:
         pass
+    # Synthetic parser-only coverage; the provider rejects empty CSV members.
+    requested_fields = runpy.run_path(str(HELPER))["requested_fields"]
+    assert requested_fields(["--add-label", "one,,two"])["add_labels"] == ["one", "two"]
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         stub_dir = root / "bin"
@@ -28,14 +32,16 @@ import json, os, sys
 with open(os.environ["WBD_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 print(os.environ.get("RECEIPT", '[]'))
+sys.stderr.write(os.environ.get("DIAGNOSTIC", ""))
 raise SystemExit(int(os.environ.get("STATUS", "0")))
 """)
         stub.chmod(0o755)
 
-        def invoke(*args, receipt, status="0"):
+        def invoke(*args, receipt, status="0", diagnostic=""):
             log.unlink(missing_ok=True)
             env = os.environ.copy()
-            env.update(PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(log), RECEIPT=receipt, STATUS=status)
+            env.update(PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(log), RECEIPT=receipt,
+                       STATUS=status, DIAGNOSTIC=diagnostic)
             result = subprocess.run([str(HELPER), *args], text=True, capture_output=True, env=env)
             calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return result, calls
@@ -49,10 +55,10 @@ raise SystemExit(int(os.environ.get("STATUS", "0")))
             (("close", "sample-1", "--reason", "done"),
              [{"id": "sample-1", "status": "closed"}]),
             (("reopen", "sample-1"), [{"id": "sample-1", "status": "open"}]),
-            (("update", "sample-1", "--title", "new", "--priority", "P2",
-              "--add-label", "one,two", "--add-label", "three"),
+            (("update", "sample-1", "--title", " new ", "--priority", "P2",
+              "--add-label", " one, two, one ", "--add-label", " two, three "),
              [{"id": "sample-1", "title": "new", "priority": 2,
-               "labels": ["one", "two", "three"]}]),
+                "labels": ["one", "two", "three"]}]),
             (("update", "sample-1", "--context", "ctx:scope-a", "--context", "ctx:scope-b"),
              [{"id": "sample-1", "labels": ["ctx:scope-a", "ctx:scope-b", "ordinary"]}]),
             (("update", "sample-1", "--description", "", "--contextless"),
@@ -83,6 +89,51 @@ raise SystemExit(int(os.environ.get("STATUS", "0")))
         assert result.returncode == 0 and calls == [
             ["update", "sample-1", "--description", "--json", "--json"]
         ], (result.stdout, calls)
+        for args in (
+            ("--help",),
+            ("-h",),
+            ("update", "--help"),
+            ("update", "sample-1", "--help"),
+            ("close", "sample-1", "--help"),
+            ("unclaim", "sample-1", "--force", "--help"),
+            ("update", "sample-1", "--title", "text", "--help"),
+        ):
+            result, calls = invoke(*args, receipt="[]")
+            assert result.returncode == 0 and "mutate-bead" in result.stdout and not calls, (args, result.stderr, calls)
+        for value in ("--help", "-h"):
+            result, calls = invoke("update", "sample-1", "--title", value,
+                                   receipt=json.dumps([{"id": "sample-1", "title": value}]))
+            assert result.returncode == 0 and calls == [
+                ["update", "sample-1", f"--title={value}", "--json"]
+            ], (value, result.stdout, calls)
+            result, calls = invoke("description", "sample-1", value,
+                                   receipt=json.dumps([{"id": "sample-1", "description": value}]))
+            assert result.returncode == 0 and calls == [
+                ["update", "sample-1", f"--description={value}", "--json"]
+            ], (value, result.stdout, calls)
+        result, calls = invoke("unclaim", "sample-1", "--reason", "--help",
+                               receipt='[{"id":"sample-1","status":"open"}]')
+        assert result.returncode == 0 and calls == [
+            ["unclaim", "sample-1", "--reason=--help", "--json"]
+        ]
+        for args in (
+            ("description", "sample-1", "-"),
+            ("update", "sample-1", "--description", "-"),
+            ("update", "sample-1", "--assignee", "agent"),
+            ("update", "sample-1", "--labels", "wrong-option"),
+        ):
+            result, calls = invoke(*args, receipt="[]")
+            assert result.returncode != 0 and not calls, (args, result.stderr, calls)
+        result, calls = invoke("claim", "sample-1",
+                               receipt='[{"id":"sample-1","status":"in_progress","assignee":"agent"}]',
+                               diagnostic="provider warning\n")
+        assert result.returncode == 0 and result.stderr == "provider warning\n" and len(calls) == 1
+        result, calls = invoke("close", "sample-1",
+                               receipt='{"error":"provider rejected close","issue":{"description":"private payload"}}',
+                               status="1", diagnostic="stderr detail\n")
+        assert result.returncode != 0 and "provider rejected close" in result.stderr
+        assert "stderr detail" in result.stderr and "private payload" not in result.stderr
+        assert len(calls) == 1 and calls[0][:2] == ["close", "sample-1"]
 
         for receipt in ("", "not-json", "{}", "[]",
                         '[{"id":"sample-1"},{"id":"sample-1"}]',

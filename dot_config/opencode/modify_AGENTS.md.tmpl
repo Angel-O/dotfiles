@@ -103,7 +103,7 @@ cat <<'BLOCK'
 <!-- portable-beads-hub:start -->
 ## Private Beads Hub
 
-For explicitly requested private Beads tracking, or work that already references a Bead ID, load `beads-hub` for Hub operations and `read-bead` for canonical reads. Skills own operation and interface behavior; the active identity owns access and failure policy. Unmanaged readers retain only identity-permitted local-helper fallback; Hub failures never permit fallback.
+For explicitly requested private Beads tracking, or work that already references a Bead ID, load `beads-hub` for Hub operations and `read-bead` for canonical reads. For managed agents, `beads-hub` is a syntax reference, not authorization. Follow your identity’s required route: `read-bead` for canonical reads, `write-bead` for filing, `mutate-bead` for the five single-issue operations and `delivery-closeout-router` for correlated closeout. Never substitute direct commands for a required route. Other operations require existing identity authorization. Unmanaged readers retain only identity-permitted local-helper fallback; Hub failures never permit fallback.
 
 <!-- portable-beads-hub:end -->
 BLOCK

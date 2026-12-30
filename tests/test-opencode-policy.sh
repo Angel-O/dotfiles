@@ -55,6 +55,16 @@ assert actual == [
     ("shell", '"wbd --json close *"', "deny"),
     ("shell", '"wbd reopen *"', "deny"),
     ("shell", '"wbd --json reopen *"', "deny"),
+    ("shell", '"*/wbd claim *"', "deny"),
+    ("shell", '"*/wbd --json claim *"', "deny"),
+    ("shell", '"*/wbd unclaim *"', "deny"),
+    ("shell", '"*/wbd --json unclaim *"', "deny"),
+    ("shell", '"*/wbd update *"', "deny"),
+    ("shell", '"*/wbd --json update *"', "deny"),
+    ("shell", '"*/wbd close *"', "deny"),
+    ("shell", '"*/wbd --json close *"', "deny"),
+    ("shell", '"*/wbd reopen *"', "deny"),
+    ("shell", '"*/wbd --json reopen *"', "deny"),
 ]
 assert text.count("  - action: orchestration_tracking\n    resource: \"*\"\n    effect: allow") == 1
 assert "  - action: tool\n" not in frontmatter
@@ -174,6 +184,11 @@ for operation in ("claim", "unclaim", "update", "close", "reopen"):
     assert not allowed(f"wbd --json {operation} bead-123")
     assert not allowed(f"wbd {operation} --help")
     assert not allowed(f"wbd --json {operation} --help")
+    assert not allowed(f"/usr/local/bin/wbd {operation} bead-123 --json")
+    assert not allowed(f"/usr/local/bin/wbd --json {operation} bead-123")
+    assert not allowed(f"/usr/local/bin/wbd {operation} --help")
+    assert not allowed(f"/usr/local/bin/wbd --json {operation} --help")
+assert not allowed("mutate-bead --help")
 assert not allowed("wbd update epic --description text --json")
 
 # Existing publication permissions remain explicit and unchanged.

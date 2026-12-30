@@ -45,6 +45,9 @@ permissions:
     resource: "mutate-bead *"
     effect: deny
   - action: shell
+    resource: "*/mutate-bead *"
+    effect: deny
+  - action: shell
     resource: "wbd claim *"
     effect: deny
   - action: shell
@@ -73,6 +76,36 @@ permissions:
     effect: deny
   - action: shell
     resource: "wbd --json reopen *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd claim *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd --json claim *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd unclaim *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd --json unclaim *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd update *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd --json update *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd close *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd --json close *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd reopen *"
+    effect: deny
+  - action: shell
+    resource: "*/wbd --json reopen *"
     effect: deny
   - action: shell
     resource: "wbd create *"

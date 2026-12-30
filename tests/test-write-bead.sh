@@ -41,6 +41,7 @@ for rule in ("DEC-01", "DEC-02", "DEC-03", "DEC-04", "DEC-05"):
 architect = architect_path.read_text()
 worker = worker_path.read_text()
 launcher = launcher_path.read_text()
+write_bead = Path(sys.argv[1]).parents[3] / ".chezmoitemplates/write-bead.md"
 plan_resource = '$HOME/.local/share/plannotator/plans/*'
 for text in (architect, worker):
     assert "/" + "Users/" not in text and "/" + "home/" not in text
@@ -76,6 +77,10 @@ allowed = {
 }
 assert all((action, resource) in allowed for action, resource, effect in rules if action == "shell" and effect == "allow")
 assert allowed == {(action, resource) for action, resource, effect in rules if action == "shell" and effect == "allow"}
+authoring = write_bead.read_text()
+assert "For an approved description amendment, follow your identity's update command. Do not file a new Bead." in authoring
+assert "`mutate-bead update <id> --description <text>`" in authoring
+assert "`mutate-bead description <epic-id> <text>`" in authoring
 assert ('orchestration_tracking', '"*"', 'allow') in rules
 assert {resource for action, resource, effect in rules if action == "subagent" and effect == "allow"} == {"reviewer"}
 worker_frontmatter = worker.split("---", 2)[1]
@@ -177,6 +182,9 @@ for command in (
     "wbd update epic --status closed --json",
     "wbd update epic --description text --json",
     "wbd --json update epic --description text",
+    "mutate-bead update epic --description text",
+    "mutate-bead --help",
+    "/usr/local/bin/mutate-bead description epic text",
     "echo unrelated",
     "cat /etc/hosts",
     "rm unrelated",
@@ -186,8 +194,16 @@ for command in (
 ):
     assert authorized(command) == False, command
 for operation in ("claim", "unclaim", "update", "close", "reopen"):
-    for command in (f"wbd {operation} item --json", f"wbd --json {operation} item"):
+    for command in (
+        f"wbd {operation} item --json", f"wbd --json {operation} item",
+        f"wbd {operation} --help", f"wbd --json {operation} --help",
+        f"/usr/local/bin/wbd {operation} item --json",
+        f"/usr/local/bin/wbd --json {operation} item",
+        f"/usr/local/bin/wbd {operation} --help",
+        f"/usr/local/bin/wbd --json {operation} --help",
+    ):
         assert not authorized(command), command
+assert not authorized("/usr/local/bin/mutate-bead description epic text")
 
 assert launcher.index('source "$local_env"') < launcher.index('export PLANNOTATOR_DATA_DIR=')
 PY

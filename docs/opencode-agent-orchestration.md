@@ -30,9 +30,11 @@ The full TEST-01–06 testing manifest is managed as the on-demand `testing-rule
 
 ## Lifecycle
 
-### Canonical reads
+### Canonical reads, filing and mutations
 
-`read-bead` owns canonical delivery, metadata and continuation recovery. Identity files own access/failure policy; managed permissions deny direct show and reserve expanded metadata for the architect. Only the orchestrator and architect may file through `write-bead`; managed roles cannot call `wbd create` or `wbd new` directly. Selection and child-closure remain with their existing command owners. Successful writes use operation receipts, not routine verification rereads. These are agent-tool permissions, not an OS sandbox or global CLI restriction; internal tracking/closeout reads are unchanged.
+`read-bead` owns canonical delivery, metadata and continuation recovery. Identity files own access/failure policy; managed permissions deny direct show and reserve expanded metadata for the architect. Only the orchestrator and architect may file through `write-bead`; managed roles cannot call `wbd create` or `wbd new` directly. For approved description amendments, follow the managed identity's update command rather than filing another Bead. The managed orchestrator uses `mutate-bead update <id> --description <text>`; the architect uses only `mutate-bead description <epic-id> <text>`, with the complete description as one argument. Selection and child-closure remain with their existing command owners. Successful writes use operation receipts, not routine verification rereads.
+
+Managed single-issue claim, unclaim, update, close and reopen operations use `mutate-bead <operation> <exact-id> [options]`; `mutate-bead --help` documents local syntax. The helper invokes `wbd` with JSON internally and confirms only a matching post-state with exact text `Confirmed <operation> <id>`. Require exit zero and that exact confirmation for the requested operation and target. Otherwise the write may already have taken effect: stop and report, with no retry, direct `wbd` fallback or inferred rollback. Empty reopen output is a possible no-op and remains unconfirmed. For delivery-correlated closure, use `delivery-closeout-router` and its result, not a second close. The pinned `beads-hub` skill describes provider usage; it does not grant managed permission. Agent-tool permissions are not an OS sandbox or global CLI restriction; internal tracking/closeout reads remain unchanged.
 
 ### Architecture-backed decomposition
 

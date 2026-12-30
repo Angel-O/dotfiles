@@ -166,13 +166,28 @@ import sys
 orchestrator, architect, command, task_command, report, agents, docs = (
     Path(path).read_text() for path in sys.argv[1:]
 )
-claim_invariant = "Before every Bead-backed primary launch's first work prompt, use `mutate-bead claim <id>` for the exact Bead being started."
+claim_invariant = "Before every Bead-backed primary launch's first work prompt, use `mutate-bead claim <id>` for the exact Bead being started and require its confirmation first."
 assert claim_invariant in orchestrator
 assert "Tracker selection and `--tracking-bead` provide local session attribution only; they do not claim a Bead or change Hub status." in orchestrator
 assert "Do not claim reviewer or integration lanes." in orchestrator
 
 def branch(text, start, end):
     return text[text.index(start):text.index(end, text.index(start))]
+
+mutation_rules = branch(orchestrator, "## Bead Mutations", "## Bead Claim Invariant")
+for operation in ("claim", "unclaim", "update", "close", "reopen"):
+    assert operation in mutation_rules
+assert "`mutate-bead <operation> <exact-id> [options]`" in mutation_rules
+assert "`mutate-bead --help`" in mutation_rules
+assert "Confirmed <operation> <id>" in mutation_rules
+assert "the write may already have taken effect" in mutation_rules
+assert "do not retry, reroute or fall back to `wbd`" in mutation_rules
+assert "For correlated delivery closure use `delivery-closeout-router`" in mutation_rules
+assert "no other mutation-helper operation is authorized" in architect
+assert "pass the complete description as one argument" in architect
+assert "### Canonical reads, filing and mutations" in docs
+assert "The pinned `beads-hub` skill describes provider usage; it does not grant managed permission." in docs
+assert "not a second close" in docs
 
 assert "exactly one concrete task, bug, feature, or chore" in task_command
 new_task_dispatch = branch(task_command, "If normal discussion created", "Do not treat the shell notification")
