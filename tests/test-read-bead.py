@@ -51,70 +51,77 @@ def action_decision(rules, action, resource):
 
 for role, (filename, architect) in roles.items():
     rules = ordered_rules(role)
-    if role in {"architect", "orchestrator", "worker", "investigator", "reviewer", "integration"}:
-        expected_tail = [
-            ("shell", "wbd create *", "deny"), ("shell", "wbd --json create *", "deny"),
-            ("shell", "wbd new *", "deny"), ("shell", "wbd --json new *", "deny"),
-            ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
+    if role in {"worker", "reviewer", "investigator", "integration"}:
+        for skill_name in ("ponytail", "beads-hub", "beads-hub-closeout", "delivery-closeout-router"):
+            assert action_decision(rules, "skill", skill_name) == "deny", (role, skill_name)
+        expected_shell = [
+            ("shell", "write-bead", "deny"), ("shell", "write-bead *", "deny"),
+            ("shell", "wbd", "deny"), ("shell", "wbd *", "deny"),
+            ("shell", "wbv", "deny"), ("shell", "wbv *", "deny"),
+            ("shell", "bd", "deny"), ("shell", "bd *", "deny"),
+            ("shell", "bv", "deny"), ("shell", "bv *", "deny"),
+            ("shell", "br", "deny"), ("shell", "br *", "deny"),
+            ("shell", "mutate-bead *", "deny"), ("shell", "*/mutate-bead *", "deny"),
         ]
-        if not architect:
-            expected_tail.append(("shell", "read-bead *--expand-dependencies*", "deny"))
-        if role == "orchestrator":
-            expected_tail.extend(
-                rule
-                for operation in ("claim", "unclaim", "update", "close", "reopen")
-                for rule in (
-                    ("shell", f"wbd {operation} *", "deny"),
-                    ("shell", f"wbd --json {operation} *", "deny"),
-                )
+        expected_shell += [
+            rule
+            for operation in ("claim", "unclaim", "update", "close", "reopen")
+            for rule in (
+                ("shell", f"*/wbd {operation} *", "deny"),
+                ("shell", f"*/wbd --json {operation} *", "deny"),
             )
-        if role == "architect":
-            expected_tail.extend(
-                rule
-                for operation in ("claim", "unclaim", "update", "close", "reopen")
-                for rule in (
-                    ("shell", f"wbd {operation} *", "deny"),
-                    ("shell", f"wbd --json {operation} *", "deny"),
-                )
-            )
-        if role in {"architect", "orchestrator"}:
-            expected_tail.extend(
-                rule
-                for operation in ("claim", "unclaim", "update", "close", "reopen")
-                for rule in (
-                    ("shell", f"*/wbd {operation} *", "deny"),
-                    ("shell", f"*/wbd --json {operation} *", "deny"),
-                )
-            )
-        if role in {"worker", "investigator", "reviewer", "integration"}:
-            expected_tail.insert(0, ("shell", "write-bead *", "deny"))
-            expected_tail[1:1] = [
-                ("shell", "mutate-bead *", "deny"),
-                ("shell", "*/mutate-bead *", "deny"),
-            ] + [
-                rule
-                for operation in ("claim", "unclaim", "update", "close", "reopen")
-                for rule in (
-                    ("shell", f"wbd {operation} *", "deny"),
-                    ("shell", f"wbd --json {operation} *", "deny"),
-                )
-            ] + [
-                rule
-                for operation in ("claim", "unclaim", "update", "close", "reopen")
-                for rule in (
-                    ("shell", f"*/wbd {operation} *", "deny"),
-                    ("shell", f"*/wbd --json {operation} *", "deny"),
-                )
-            ]
+        ]
+        expected_shell += (
+            [("shell", "read-bead", "deny"), ("shell", "read-bead *", "deny")]
+            if role == "integration"
+            else [("shell", "read-bead *--expand-dependencies*", "deny")]
+        )
+        shell_rules = [rule for rule in rules if rule[0] == "shell"]
+        start = shell_rules.index(("shell", "write-bead", "deny"))
+        assert shell_rules[start:] == expected_shell, role
     else:
-        expected_tail = [
-            ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
-            ("shell", "read-bead *--expand-dependencies*", "deny"),
-        ]
-    assert rules[-len(expected_tail):] == expected_tail, role
+        if role in {"architect", "orchestrator"}:
+            expected_tail = [
+                ("shell", "wbd create *", "deny"), ("shell", "wbd --json create *", "deny"),
+                ("shell", "wbd new *", "deny"), ("shell", "wbd --json new *", "deny"),
+                ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
+            ]
+            if role == "orchestrator":
+                expected_tail.append(("shell", "read-bead *--expand-dependencies*", "deny"))
+            expected_tail.extend(
+                rule
+                for operation in ("claim", "unclaim", "update", "close", "reopen")
+                for rule in (
+                    ("shell", f"wbd {operation} *", "deny"),
+                    ("shell", f"wbd --json {operation} *", "deny"),
+                )
+            )
+            if role in {"architect", "orchestrator"}:
+                expected_tail.extend(
+                    rule
+                    for operation in ("claim", "unclaim", "update", "close", "reopen")
+                    for rule in (
+                        ("shell", f"*/wbd {operation} *", "deny"),
+                        ("shell", f"*/wbd --json {operation} *", "deny"),
+                    )
+                )
+        else:
+            expected_tail = [
+                ("shell", "wbd show *", "deny"), ("shell", "wbd --json show *", "deny"),
+                ("shell", "read-bead *--expand-dependencies*", "deny"),
+            ]
+        assert rules[-len(expected_tail):] == expected_tail, role
     filing_access = role in {"architect", "orchestrator"}
     assert action_decision(rules, "skill", "write-bead") == ("allow" if filing_access else "deny"), role
+    assert action_decision(rules, "skill", "beads-hub") == ("allow" if filing_access else "deny"), role
+    read_skill_access = role in {"architect", "orchestrator", "worker", "reviewer", "scope-complexity-reviewer", "investigator"}
+    assert action_decision(rules, "skill", "read-bead") == ("allow" if read_skill_access else "deny"), role
+    assert decision(rules, "read-bead example") == ("allow" if read_skill_access else "deny"), role
     assert decision(rules, "write-bead example --type task") == ("allow" if filing_access else "deny"), role
+    if not filing_access:
+        for command in ("write-bead", "wbd", "wbv", "bd", "bv", "br"):
+            for resource in (command, f"{command} example"):
+                assert decision(rules, resource) == "deny", (role, resource)
     for resource in (
         "wbd create example --type task --json", "wbd create --help",
         "wbd --json create example --type task --json", "wbd --json create --help",
@@ -128,19 +135,19 @@ for role, (filename, architect) in roles.items():
         "wbd --json show --help",
     ):
         assert decision(rules, resource) == "deny", (role, resource)
-    for resource in ("wbd scope show active --json", "wbd comments example --json"):
-        if role in {"architect", "orchestrator"}:
-            assert decision(rules, resource) != "deny", (role, resource)
+    assert decision(rules, "wbd scope show active --json") == ("allow" if role in {"architect", "orchestrator"} else "deny"), role
+    assert decision(rules, "wbd comments example --json") == ("allow" if role in {"architect", "orchestrator"} else "deny"), role
     expansion = decision(rules, "read-bead example --metadata --expand-dependencies")
     assert expansion == ("allow" if architect else "deny"), role
     assert decision(rules, "read-bead example --page 2 --version opaque") == (
-        "allow" if role in {"architect", "orchestrator", "worker", "reviewer", "scope-complexity-reviewer", "integration", "investigator"}
+        "allow" if role in {"architect", "orchestrator", "worker", "reviewer", "scope-complexity-reviewer", "investigator"}
         else "deny"
     ), role
-    unknown_shell = "allow" if role in {"orchestrator", "worker", "reviewer", "integration", "investigator"} else "deny"
-    assert decision(rules, "unknown command") == unknown_shell, role
+    unknown_shell = role in {"orchestrator", "worker", "reviewer", "integration", "investigator"}
+    assert decision(rules, "unknown command") == ("allow" if unknown_shell else "deny"), role
     # Model compound scanner resources; this is configuration matching, not host enforcement.
     assert decision(rules, "wbd --json show example") == "deny", role
+    assert decision(rules, "read-bead example") == ("allow" if read_skill_access else "deny"), role
     for resource in (
         "wbd create example --type task",
         "wbd --json create example --type task",
@@ -165,15 +172,12 @@ for role, (filename, architect) in roles.items():
         assert decision(rules, "mutate-bead update example --status closed") == "deny"
     if role in {"worker", "investigator", "reviewer", "integration"}:
         assert decision(rules, "mutate-bead claim example") == "deny", role
-    unrelated = "allow" if role in {"architect", "orchestrator", "worker", "reviewer", "integration", "investigator"} else "deny"
-    assert decision(rules, "wbd scope show active --json") == unrelated, role
-    assert decision(rules, "wbd comments example --json") == unrelated, role
-    path_unrelated = "allow" if role in {"orchestrator", "worker", "reviewer", "integration", "investigator"} else "deny"
+    path_unrelated = role in {"orchestrator", "worker", "reviewer", "integration", "investigator"}
     for executable in ("/usr/local/bin/wbd", "$HOME/.local/bin/wbd", "~/bin/wbd"):
-        assert decision(rules, f"{executable} list --json") == path_unrelated, (role, executable)
+        assert decision(rules, f"{executable} list --json") == ("allow" if path_unrelated else "deny"), (role, executable)
     if role == "worker":
         assert action_decision(rules, "skill", "read-bead") == "allow"
-        assert action_decision(rules, "skill", "beads-hub") == "allow"
+        assert action_decision(rules, "skill", "beads-hub") == "deny"
         assert action_decision(rules, "skill", "write-adr") == "deny"
         assert action_decision(rules, "subagent", "test-scope-reviewer") == "allow"
         assert decision(rules, "git show HEAD") == "allow"
