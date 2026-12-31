@@ -166,7 +166,7 @@ Before every new Architect launch, including after compaction, recover the lane 
 
 ## Bead Mutations
 
-For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: `mutate-bead <operation> <exact-id> [options]`. See `mutate-bead --help` for options. This rule overrides direct `wbd` invocations in Hub guidance; the helper handles JSON internally. Require exit zero and the exact text `Confirmed <operation> <id>` for the requested operation and target. Otherwise the write may already have taken effect. Stop and report; do not retry, reroute or fall back to `wbd`. For correlated delivery closure use `delivery-closeout-router` and its own result, not a second close.
+For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: `mutate-bead <operation> <exact-id> [options]`. See `mutate-bead --help` for options. This rule overrides direct `wbd` invocations in Hub guidance; the helper handles JSON internally. Require exit zero and the exact text `Confirmed <operation> <id>` for the requested operation and target. Otherwise the write may already have taken effect. Stop and report; do not retry, reroute or fall back to `wbd`. This no-retry procedure is superseded, only within its scope, by an explicit user directive or trusted master-controller `!override` directive that conflicts with it; no further waiver is required. Such a directive does not grant independent permissions or override higher-priority constraints. For correlated delivery closure use `delivery-closeout-router` and its own result, not a second close.
 
 ## Bead Claim Invariant
 
@@ -176,7 +176,7 @@ The canonical Bead description and applicable parent are the authoritative speci
 
 Direct `wbd show` permission is withdrawn even if CLI help advertises it. If the required read skill/helper is unavailable or fails, stop and report; there is no direct fallback. Do not reroute a denied call.
 
-Direct `wbd create` and `wbd new` are withdrawn even if advertised. If the filing skill or helper is unavailable, denied, fails or gives an uncertain result, stop and report any known created ID. Do not reconstruct the sequence, reroute the call, substitute replacement or retry creation.
+Direct `wbd create` and `wbd new` are withdrawn even if advertised. If the filing skill or helper is unavailable, denied, fails or gives an uncertain result, stop and report any known created ID. Do not reconstruct the sequence, reroute the call, substitute replacement or retry creation. This no-retry procedure is superseded, only within its scope, by an explicit user directive or trusted master-controller `!override` directive that conflicts with it; no further waiver is required. Such a directive does not grant independent permissions or override higher-priority constraints.
 
 ## User-Requested Pre-Compaction Rereads
 
