@@ -59,18 +59,36 @@ function showEditor(api: any, document: { path: string; text: string }, saved: (
 function ProjectFocusViewer(props: { api: any; document: { path: string; text: string }; saved: (text: string) => void }) {
   const [viewport, setViewport] = createSignal<any>(null)
   const terminal = useTerminalDimensions()
+  const theme = props.api.theme
+  const markdown = theme.markdown
   const syntaxStyle = SyntaxStyle.fromStyles(
     {
-      default: { fg: props.api.theme.text.base },
-      "markup.heading": { fg: props.api.theme.text.base, bold: true },
-      "markup.strong": { fg: props.api.theme.text.base, bold: true },
-      "markup.italic": { fg: props.api.theme.text.base, italic: true },
-      "markup.raw": { fg: props.api.theme.text.base },
-      "markup.quote": { fg: props.api.theme.text.base, italic: true },
-      "markup.list": { fg: props.api.theme.text.base },
-      "markup.link": { fg: props.api.theme.text.base, underline: true },
-      "markup.link.label": { fg: props.api.theme.text.base, underline: true },
-      "markup.link.url": { fg: props.api.theme.text.base, underline: true },
+      default: { fg: markdown.text },
+      "markup.heading": { fg: markdown.heading, bold: true },
+      "markup.heading.1": { fg: markdown.heading, bold: true, underline: true },
+      "markup.heading.2": { fg: markdown.heading, bold: true },
+      "markup.heading.3": { fg: markdown.heading, bold: true },
+      "markup.heading.4": { fg: markdown.heading, bold: true },
+      "markup.heading.5": { fg: markdown.heading, bold: true },
+      "markup.heading.6": { fg: markdown.heading, bold: true },
+      "markup.strong": { fg: markdown.strong, bold: true },
+      "markup.italic": { fg: markdown.emphasis, italic: true },
+      "markup.raw": { fg: markdown.code, bg: theme.background.raised.high },
+      "markup.quote": { fg: markdown.blockQuote },
+      "markup.list": { fg: markdown.listItem },
+      "markup.link": { fg: markdown.link, underline: true },
+      "markup.link.label": { fg: markdown.linkText, underline: true },
+      "markup.link.url": { fg: markdown.link, underline: true },
+      conceal: { fg: markdown.horizontalRule },
+      comment: { fg: theme.syntax.comment },
+      keyword: { fg: theme.syntax.keyword },
+      function: { fg: theme.syntax.function },
+      variable: { fg: theme.syntax.variable },
+      string: { fg: theme.syntax.string },
+      number: { fg: theme.syntax.number },
+      type: { fg: theme.syntax.type },
+      operator: { fg: theme.syntax.operator },
+      punctuation: { fg: theme.syntax.punctuation },
     },
     props.api.renderer.nativeScene,
   )
@@ -103,7 +121,7 @@ function ProjectFocusViewer(props: { api: any; document: { path: string; text: s
         minHeight={0}
         scrollY
       >
-        <markdown content={props.document.text} syntaxStyle={syntaxStyle} fg={props.api.theme.text.base} />
+        <markdown content={props.document.text} syntaxStyle={syntaxStyle} />
       </scrollbox>
       <text selectable={false} flexShrink={0}>e edit · Esc close</text>
     </box>
