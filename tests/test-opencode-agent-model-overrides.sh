@@ -12,6 +12,7 @@ mkdir -p "$home" "$fake_bin"
 cat >"$fake_bin/opencode" <<'EOF'
 #!/usr/bin/env bash
 printf 'OPENCODE_CONFIG=%s\n' "${OPENCODE_CONFIG-}"
+printf 'PLANNOTATOR_DATA_DIR=%s\n' "${PLANNOTATOR_DATA_DIR-}"
 printf 'OPENCODE_AGENT_MODEL_ORCHESTRATOR=%s\n' "${OPENCODE_AGENT_MODEL_ORCHESTRATOR-}"
 printf 'OPENCODE_AGENT_MODEL_INTEGRATION=%s\n' "${OPENCODE_AGENT_MODEL_INTEGRATION-}"
 printf 'OPENCODE_AGENT_MODEL_INVESTIGATOR=%s\n' "${OPENCODE_AGENT_MODEL_INVESTIGATOR-}"
@@ -34,6 +35,7 @@ zsh -n "$launcher"
 
 defaults=$(env -i HOME="$home" PATH="$fake_bin:$PATH" zsh "$launcher" --check)
 grep -Fqx "OPENCODE_CONFIG=$home/.config/opencode/portable.jsonc" <<<"$defaults"
+grep -Fqx "PLANNOTATOR_DATA_DIR=$home/.local/share/plannotator" <<<"$defaults"
 grep -Fqx 'OPENCODE_AGENT_MODEL_ORCHESTRATOR=openai/gpt-5.6-terra#high' <<<"$defaults"
 grep -Fqx 'OPENCODE_AGENT_MODEL_INTEGRATION=openai/gpt-5.6-luna#medium' <<<"$defaults"
 grep -Fqx 'OPENCODE_AGENT_MODEL_INVESTIGATOR=openai/gpt-5.6-sol#medium' <<<"$defaults"
@@ -102,24 +104,20 @@ durable=$(HOME="$target_home" PATH="$fake_bin:$PATH" zsh "$target_override" run)
 grep -Fqx 'OPENCODE_AGENT_MODEL_WORKER=anthropic/claude-sonnet#fast' <<<"$durable"
 grep -Fqx "OPENCODE_CONFIG=$target_home/.config/opencode/portable.jsonc" <<<"$durable"
 
-# Applying the portable config installs the skill; validate its documented
-# env.local path with a controlled home and the fake OpenCode executable.
 skill="$target_home/.config/opencode/skills/update-agent-models/SKILL.md"
 test -f "$skill"
-grep -Fq 'Do not edit portable fallback definitions or generated launcher files' "$skill"
-! grep -Fq 'OPENCODE_AGENT_MODEL_PLANNER' "$skill"
-grep -Fq 'OPENCODE_AGENT_MODEL_PLAN' "$skill"
-grep -Fq 'OPENCODE_AGENT_MODEL_BUILD' "$skill"
 mkdir -p "$target_home/.config/opencode"
 cat >"$target_home/.config/opencode/env.local" <<'EOF'
 export OPENCODE_AGENT_MODEL_WORKER='openai/controlled-model'
 export OPENCODE_AGENT_MODEL_ARCHITECT='openai/local-architect#medium'
+export PLANNOTATOR_DATA_DIR='/custom/plannotator-data'
 export UNRELATED_LOCAL_SETTING='preserved'
 EOF
 controlled=$(HOME="$target_home" PATH="$fake_bin:$PATH" zsh "$target_home/.local/bin/opencode-env" --check)
 grep -Fqx 'OPENCODE_AGENT_MODEL_WORKER=openai/controlled-model' <<<"$controlled"
 grep -Fqx 'OPENCODE_AGENT_MODEL_ARCHITECT=openai/local-architect#medium' <<<"$controlled"
 grep -Fqx 'OPENCODE_AGENT_MODEL_PLAN=openai/gpt-5.6-sol#high' <<<"$controlled"
+grep -Fqx 'PLANNOTATOR_DATA_DIR=/custom/plannotator-data' <<<"$controlled"
 grep -Fqx "OPENCODE_CONFIG=$target_home/.config/opencode/portable.jsonc" <<<"$controlled"
 grep -Fqx 'args=--check' <<<"$controlled"
 grep -Fq "UNRELATED_LOCAL_SETTING='preserved'" "$target_home/.config/opencode/env.local"

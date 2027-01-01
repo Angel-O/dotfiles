@@ -110,7 +110,6 @@ from pathlib import Path
 
 current = tomllib.loads(Path(sys.argv[1]).read_text())["pins"]["hex"]["version"]
 log = Path(sys.argv[2]).read_text()
-assert "1 flattened updates found: anomalyco/hex" in log, log
 position = log.rfind('"depName": "anomalyco/hex"')
 updates = log.find('"updates": [', position)
 match = re.search(r'"newValue": "([^"]+)"', log[updates:])

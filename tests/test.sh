@@ -28,8 +28,10 @@ bash "$source_dir/tests/test-explain-this.sh"
 bash "$source_dir/tests/test-agents-modifier.sh"
 bash "$source_dir/tests/test-add-linear-id.sh"
 [[ "${TEST_SCOPE:-}" != agents-modifier ]] || exit 0
-bash "$source_dir/tests/test-env-protection.sh"
-[[ "${TEST_SCOPE:-}" != env-protection ]] || exit 0
+if [[ "${TEST_SCOPE:-}" == env-protection ]]; then
+  bash "$source_dir/tests/test-env-protection.sh"
+  exit 0
+fi
 bash "$source_dir/tests/test-opencode-tracker.sh"
 bash "$source_dir/tests/test-serena.sh"
 [[ "${TEST_SCOPE:-}" != opencode-tracker ]] || exit 0
@@ -351,26 +353,104 @@ PY
   assert_not_contains "$source_dir/dot_config/opencode/portable.jsonc.tmpl" 'system-pink'
   assert_not_contains "$source_dir/dot_config/opencode/themes/tokyonight-mauve.json" 'system-pink'
   assert_not_contains "$source_dir/dot_config/opencode/themes/tokyonight-mauve.json" 'global-'
-  assert_contains "$source_dir/README.md" 'Normal composer rails follow the active agent color'
-  assert_not_contains "$source_dir/README.md" 'custom `planner`'
 }
 
 assert_opencode_palette
 [[ "${TEST_SCOPE:-}" != opencode-palette ]] || exit 0
 
 assert_todo_installer() {
-  local file=$1
-  assert_contains "$file" 'git clone --filter=blob:none --no-checkout "$url" "$path"'
-  assert_contains "$file" 'exists but is not a Git checkout; refusing to overwrite it.'
-  assert_contains "$file" 'has local changes; refusing to move it to pinned commit'
-  assert_contains "$file" 'git -C "$path" fetch --depth 1 origin "$wanted_ref"'
-  assert_contains "$file" 'resolved_ref=$(git -C "$path" rev-parse FETCH_HEAD)'
-  assert_contains "$file" 'if [ "$resolved_ref" != "$wanted_ref" ]; then'
-  assert_contains "$file" 'git -C "$path" checkout --detach "$resolved_ref"'
-  assert_contains "$file" "  \"$todo_source\" \\"
-  assert_contains "$file" '  "$HOME/.local/share/opencode/opencode-todo" \'
-  assert_contains "$file" "  \"$todo_ref\""
+  local file=$1 role=$2
+  local test_dir="$root/todo-installer/$role"
+  local fake_bin="$test_dir/bin" home="$test_dir/home" log="$test_dir/git.log"
+  mkdir -p "$fake_bin" "$home"
+  cat >"$fake_bin/git" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >>"$TODO_GIT_LOG"
+if [[ "$1" == clone ]]; then
+  destination=${@: -1}
+  mkdir -p "$destination/.git"
+  exit 0
+fi
+[[ "$1" == -C ]] || exit 2
+path=$2
+shift 2
+case "$1" in
+  fetch) exit 0 ;;
+  rev-parse)
+    case "$2" in
+      HEAD) [[ -f "$path/.git/HEAD" ]] && cat "$path/.git/HEAD" ;;
+      FETCH_HEAD) printf '%s\n' "${TODO_RESOLVED_REF:-}" ;;
+      *) exit 2 ;;
+    esac
+    ;;
+  status)
+    [[ "${TODO_DIRTY:-0}" != 1 ]] || printf '%s\n' ' M tracked-file'
+    ;;
+  checkout)
+    [[ "$2" == --detach ]] || exit 2
+    printf '%s\n' "$3" >"$path/.git/HEAD"
+    ;;
+  *) exit 2 ;;
+esac
+EOF
+  chmod +x "$fake_bin/git"
+  TODO_GIT_LOG="$log" TODO_RESOLVED_REF="$todo_ref" HOME="$home" PATH="$fake_bin:$PATH" sh "$file"
+  local checkout="$home/.local/share/opencode/opencode-todo"
+  test -d "$checkout/.git"
+  test "$(cat "$checkout/.git/HEAD")" = "$todo_ref"
+  grep -Fq "clone --filter=blob:none --no-checkout $todo_source $checkout" "$log"
+  grep -Fq "fetch --depth 1 origin $todo_ref" "$log"
+  grep -Fq "checkout --detach $todo_ref" "$log"
+
+  local mismatch_home="$test_dir/mismatch-home"
+  : >"$log"
+  if TODO_GIT_LOG="$log" TODO_RESOLVED_REF=mismatched-ref HOME="$mismatch_home" PATH="$fake_bin:$PATH" sh "$file" 2>/dev/null; then
+    printf 'todo installer accepted a mismatched resolved ref.\n' >&2
+    exit 1
+  fi
+  if grep -Fq 'checkout --detach' "$log"; then
+    printf 'todo installer checked out a mismatched resolved ref.\n' >&2
+    exit 1
+  fi
+
+  local unmanaged_home="$test_dir/unmanaged-home"
+  local unmanaged="$unmanaged_home/.local/share/opencode/opencode-todo"
+  mkdir -p "$unmanaged"
+  printf '%s\n' preserved >"$unmanaged/user-data"
+  if TODO_GIT_LOG="$log" TODO_RESOLVED_REF="$todo_ref" HOME="$unmanaged_home" PATH="$fake_bin:$PATH" sh "$file" 2>/dev/null; then
+    printf 'todo installer replaced a non-Git directory.\n' >&2
+    exit 1
+  fi
+  test "$(cat "$unmanaged/user-data")" = preserved
+
+  local dirty_home="$test_dir/dirty-home"
+  local dirty="$dirty_home/.local/share/opencode/opencode-todo"
+  mkdir -p "$dirty/.git"
+  printf '%s\n' prior-ref >"$dirty/.git/HEAD"
+  : >"$log"
+  if TODO_GIT_LOG="$log" TODO_RESOLVED_REF="$todo_ref" TODO_DIRTY=1 HOME="$dirty_home" PATH="$fake_bin:$PATH" sh "$file" 2>/dev/null; then
+    printf 'todo installer moved a dirty checkout.\n' >&2
+    exit 1
+  fi
+  test "$(cat "$dirty/.git/HEAD")" = prior-ref
+  if grep -Fq "checkout --detach $todo_ref" "$log"; then
+    printf 'todo installer changed a dirty checkout.\n' >&2
+    exit 1
+  fi
 }
+
+
+if [[ "${TEST_SCOPE:-}" == todo-installer ]]; then
+  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" \
+    <"$source_dir/run_before_06-install-opencode-todo.sh.tmpl" >"$root/personal-todo-installer.sh"
+  assert_todo_installer "$root/personal-todo-installer.sh" personal
+  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/work.toml" \
+    <"$source_dir/run_before_06-install-opencode-todo.sh.tmpl" >"$root/work-todo-installer.sh"
+  assert_todo_installer "$root/work-todo-installer.sh" work
+  printf 'todo installer behavior checks passed.\n'
+  exit 0
+fi
 
 assert_viewer_board_config() {
   local source_config="$source_dir/dot_config/bv/config.yaml"
@@ -1048,6 +1128,22 @@ jq -cn --arg role "$FAKE_HERDR_ROLE" --arg cwd "$FAKE_HERDR_CWD" \
   '{data:{id:$session,agent:$role,location:{directory:$cwd}}}'
 EOF
   chmod +x "$fake_bin/opencode"
+  cat >"$fake_bin/wbd" <<'EOF'
+#!/usr/bin/env bash
+printf 'wbd %s\n' "$*" >>"$FAKE_HERDR_LOG"
+EOF
+  chmod +x "$fake_bin/wbd"
+  cat >"$fake_bin/mutate-bead" <<'EOF'
+#!/usr/bin/env bash
+printf 'mutate-bead %s\n' "$*" >>"$FAKE_HERDR_LOG"
+EOF
+  chmod +x "$fake_bin/mutate-bead"
+  assert_no_hub_claims() {
+    if grep -Eq '^(wbd|mutate-bead) (.* )?(claim|unclaim)( |$)' "$log"; then
+      printf 'tracked launcher invoked a Hub claim provider.\n' >&2
+      exit 1
+    fi
+  }
   cat >"$fake_bin/mv" <<'EOF'
 #!/usr/bin/env bash
 [[ "${FAKE_FAIL_RELATIONSHIP_MV:-}" != 1 ]] || exit 1
@@ -1099,6 +1195,7 @@ EOF
 
   metadata=$(run_launcher architect sibling architect-agent)
   jq -e --arg cwd "$pane_repo" ' . == {role:"architect",topology:"sibling",agent_name:"architect-agent",agent_kind:"opencode",workspace_id:"w1",tab_id:"w1:t1",pane_id:"w1:p2",cwd:$cwd,session_id:"ses_test"}' <<<"$metadata" >/dev/null
+  assert_no_hub_claims
   relationship_dir="$test_dir/home/.local/state/herdr/session-relationships/$(jq -rn --arg socket "$test_dir/herdr.sock" '$socket | @uri')"
   jq -e '. == {schemaVersion:1,orchestratorSessionID:"ses_orchestrator",delegateSessionID:"ses_test",delegateRole:"architect",launchName:"architect-agent"}' \
     "$relationship_dir/ses_test.json" >/dev/null
@@ -1136,6 +1233,7 @@ EOF
 
   tracking_bead=$(printf '%s%s%s' 'fixture' '-' 'bead')
   metadata=$(run_launcher worker worktree worker "$worktree" --tracking-bead "$tracking_bead")
+  assert_no_hub_claims
   jq -e --arg path "$worktree" --arg bead "$tracking_bead" \
     '. == {role:"worker",topology:"worktree",agent_name:"worker",agent_kind:"opencode",workspace_id:"w2",tab_id:"w2:t1",pane_id:"w2:p1",cwd:$path,session_id:"ses_test",worktree_path:$path} and
       (tostring | contains($bead) | not)' <<<"$metadata" >/dev/null
@@ -1361,21 +1459,9 @@ assert_hub_viewer_plugin() {
   test ! -e "$hub_source/.git"
   python3 -c 'from pathlib import Path; import sys; assert {str(path.relative_to(sys.argv[1])) for path in Path(sys.argv[1]).rglob("*") if path.is_file()} == {"herdr-plugin.toml"}' "$hub_source"
   assert_contains "$hub_source/herdr-plugin.toml" 'id = "angel-o.hub-viewer"'
-  assert_contains "$hub_source/herdr-plugin.toml" 'command = ["bash", "-c", "wbv --hub; exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane close \"$HERDR_PANE_ID\""]'
-  assert_not_contains "$hub_source/herdr-plugin.toml" 'exec wbv --hub'
-  assert_contains "$hub_source/herdr-plugin.toml" 'command = ["bash", "-c", "exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin angel-o.hub-viewer --entrypoint viewer --placement split"]'
-  assert_contains "$hub_source/herdr-plugin.toml" '--plugin angel-o.hub-viewer --entrypoint viewer --placement split'
-  assert_contains "$hub_source/herdr-plugin.toml" '--plugin angel-o.hub-viewer --entrypoint viewer --placement tab'
-  assert_contains "$hub_source/herdr-plugin.toml" 'opened=$(\"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin angel-o.hub-viewer --entrypoint viewer --placement tab);'
-  assert_contains "$hub_source/herdr-plugin.toml" 'tab=$(printf '\''%s'\'' \"$opened\" | jq -r '\''.result.plugin_pane.pane.tab_id // empty'\'')'
-  assert_contains "$hub_source/herdr-plugin.toml" 'HERDR_PLUGIN_CONFIG_DIR:-'
-  assert_contains "$hub_source/herdr-plugin.toml" 'dasel query --in toml --out json --compact '\''tab_label'\'''
-  assert_contains "$hub_source/herdr-plugin.toml" 'jq -er '\''select(type == \"string\" and length > 0)'\'''
-  assert_contains "$hub_source/herdr-plugin.toml" '\"${HERDR_BIN_PATH:-herdr}\" tab rename \"$tab\" \"$label\"'
-  assert_not_contains "$hub_source/herdr-plugin.toml" 'python3'
-  assert_not_contains "$hub_source/herdr-plugin.toml" 'cargo install'
 
   local action="$root/herdr-hub-viewer/action.sh"
+  local split_action="$root/herdr-hub-viewer/split-action.sh"
   local fake_bin="$root/herdr-hub-viewer/bin"
   local log="$root/herdr-hub-viewer/herdr.log"
   local config_dir="$root/herdr-hub-viewer/config"
@@ -1388,7 +1474,10 @@ set -euo pipefail
 case "$1 $2" in
   "plugin pane")
     case "$3" in
-      open) printf '%s\n' '{"result":{"plugin_pane":{"pane":{"tab_id":"w1:t99"}}}}' ;;
+      open)
+        printf 'herdr %s\n' "$*" >>"$FAKE_HERDR_LOG"
+        printf '%s\n' '{"result":{"plugin_pane":{"pane":{"tab_id":"w1:t99"}}}}'
+        ;;
       close) printf '%s\n' "$*" >>"$FAKE_HERDR_LOG" ;;
       *) exit 1 ;;
     esac
@@ -1419,6 +1508,12 @@ esac
 EOF
   chmod +x "$fake_bin/dasel"
   local pane_command="$root/herdr-hub-viewer/pane.sh"
+  python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["actions"][0]["command"][2])' \
+    "$hub_source/herdr-plugin.toml" >"$split_action"
+  HERDR_BIN_PATH="$fake_bin/herdr" HERDR_PLUGIN_CONFIG_DIR="$config_dir" \
+    FAKE_HERDR_LOG="$log" PATH="$fake_bin:$PATH" bash "$split_action"
+  grep -Fxq 'herdr plugin pane open --plugin angel-o.hub-viewer --entrypoint viewer --placement split' "$log"
+  : >"$log"
   python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["panes"][0]["command"][2])' \
     "$hub_source/herdr-plugin.toml" >"$pane_command"
   HERDR_BIN_PATH="$fake_bin/herdr" HERDR_PANE_ID=w1:p42 \
@@ -1427,6 +1522,7 @@ EOF
   : >"$log"
   HERDR_BIN_PATH="$fake_bin/herdr" HERDR_PLUGIN_CONFIG_DIR="$config_dir/missing" \
     FAKE_HERDR_LOG="$log" PATH="$fake_bin:$PATH" bash "$action"
+  grep -Fxq 'herdr plugin pane open --plugin angel-o.hub-viewer --entrypoint viewer --placement tab' "$log"
   assert_contains "$log" 'tab rename w1:t99 hub viewer'
   : >"$log"
   printf 'other = true\n' >"$config_dir/config.toml"
@@ -1455,7 +1551,48 @@ EOF
   assert_contains "$log" 'tab rename w1:t99 custom board'
 }
 
+
+assert_herdr_installer_effects() {
+  local install_root="$root/herdr-hub-viewer/installer"
+  local installer_home="$install_root/home"
+  local installer_bin="$install_root/bin"
+  local installer_log="$install_root/herdr.log"
+  local plugin_installer="$install_root/plugins.sh"
+  local integration_installer="$install_root/integrations.sh"
+  local -a installer_env
+  mkdir -p "$installer_home" "$installer_bin"
+  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" \
+    <"$source_dir/run_after_30-install-herdr-plugins.sh.tmpl" >"$plugin_installer"
+  sh -n "$plugin_installer"
+  cat >"$installer_bin/herdr" <<'EOF'
+#!/usr/bin/env sh
+printf 'herdr %s\n' "$*" >>"$INSTALL_LOG"
+case "$*" in
+  "plugin list --json") printf '%s\n' '{"result":{"plugins":[]}}' ;;
+  "completion zsh") printf '# stub completion\n' ;;
+esac
+EOF
+  cat >"$installer_bin/cargo" <<'EOF'
+#!/usr/bin/env sh
+exit 0
+EOF
+  chmod +x "$installer_bin/herdr" "$installer_bin/cargo"
+  installer_env=(HOME="$installer_home" PATH="$installer_bin:$PATH" INSTALL_LOG="$installer_log")
+  env "${installer_env[@]}" sh "$plugin_installer"
+
+  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" \
+    <"$source_dir/run_after_40-install-herdr-integrations.sh.tmpl" >"$integration_installer"
+  sh -n "$integration_installer"
+  env "${installer_env[@]}" sh "$integration_installer"
+  grep -Fxq "herdr plugin link $installer_home/.config/herdr/plugins/local/angel-o.elio --enabled" "$installer_log"
+  grep -Fxq "herdr plugin link $installer_home/.config/herdr/plugins/local/angel-o.hub-viewer --enabled" "$installer_log"
+  grep -Fq 'herdr plugin install thomasschafer/herdr-kiosk --ref ' "$installer_log"
+  grep -Fq 'herdr plugin install ezcorp-org/herdr-pc-ram-and-cpu-usage-overlay --ref ' "$installer_log"
+  grep -Fxq 'herdr integration install opencode' "$installer_log"
+}
+
 assert_hub_viewer_plugin
+assert_herdr_installer_effects
 
 if [[ "${TEST_SCOPE:-}" == herdr-hub-viewer ]]; then
   personal_brewfile="$root/herdr-hub-viewer/personal.Brewfile"
@@ -1485,19 +1622,10 @@ if [[ "${TEST_SCOPE:-}" == herdr-hub-viewer ]]; then
    assert_contains "$hub_config" 'command = "angel-o.hub-viewer.open-tab"'
     assert_contains "$hub_config" 'key = "prefix+ctrl+p"'
    assert_contains "$hub_config" 'command = "annotate.last-newest"'
-  personal_installer="$root/herdr-hub-viewer/personal-installer.sh"
-  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" \
-    <"$source_dir/run_after_30-install-herdr-plugins.sh.tmpl" >"$personal_installer"
-   sh -n "$personal_installer"
-   assert_contains "$personal_installer" "ensure_github_plugin annotate \"plannotator/herdr-annotate\" \"$annotate_ref\""
-  assert_contains "$personal_installer" 'herdr plugin link "$hub_viewer_root" --enabled'
-  assert_contains "$personal_installer" 'hub_viewer_root="$HOME/.config/herdr/plugins/local/angel-o.hub-viewer"'
-  disabled_installer="$root/herdr-hub-viewer/disabled-installer.sh"
-  chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/herdr-disabled-plugins.toml" \
-    <"$source_dir/run_after_30-install-herdr-plugins.sh.tmpl" >"$disabled_installer"
+   disabled_installer="$root/herdr-hub-viewer/disabled-installer.sh"
+   chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/herdr-disabled-plugins.toml" \
+     <"$source_dir/run_after_30-install-herdr-plugins.sh.tmpl" >"$disabled_installer"
    sh -n "$disabled_installer"
-   assert_not_contains "$disabled_installer" 'plannotator/herdr-annotate'
-  assert_not_contains "$disabled_installer" 'angel-o.hub-viewer'
   apply_fixture personal
   test -f "$root/personal/home/.config/herdr/plugins/local/angel-o.hub-viewer/herdr-plugin.toml"
   test -f "$root/personal/home/.config/herdr/plugins/config/angel-o.hub-viewer/config.toml"
@@ -1526,12 +1654,6 @@ bash "$source_dir/tests/test-write-bead.sh"
 python3 "$source_dir/tests/test-read-bead.py"
 bash "$source_dir/tests/test-opencode-alignment.sh"
 
-assert_contains "$source_dir/README.md" '`wbd` is always Hub-only'
-assert_contains "$source_dir/README.md" '`beads-hub` and `beads-hub-closeout` skills'
-assert_contains "$source_dir/README.md" 'atomically installs `bd`, `bv`, `wbd`, and `wbv`'
-assert_contains "$source_dir/README.md" '`~/.local/libexec/beads-viewer`'
-assert_contains "$source_dir/README.md" '~/.local/libexec/beads-viewer/migrate-beads-hub-prefix.sh'
-assert_contains "$source_dir/README.md" 'Disabling the module stops future installation and management without deleting'
 python3 -c 'import json,tomllib,sys; source=sys.argv[1]; pins=tomllib.load(open(source+"/.chezmoidata.toml", "rb"))["pins"]; config=json.load(open(source+"/renovate.json")); managers=config["customManagers"]; assert "elio" not in pins["herdrPlugins"]; assert pins["beads"]["branch"] == "feat/bulk-history-read"; assert pins["beadsViewer"]["branch"] == "feature/repository-aware-correlations"; runtime=[manager for manager in managers if manager.get("depTypeTemplate") == "beads-runtime" and manager.get("datasourceTemplate") == "git-refs"]; assert len(runtime) == 2; assert any(rule.get("groupName") == "Beads runtime" for rule in config["packageRules"])' "$source_dir"
 beads_ref=$(python3 -c 'import tomllib,sys; print(tomllib.load(open(sys.argv[1], "rb"))["pins"]["beads"]["ref"])' "$source_dir/.chezmoidata.toml")
 beads_viewer_ref=$(python3 -c 'import tomllib,sys; print(tomllib.load(open(sys.argv[1], "rb"))["pins"]["beadsViewer"]["ref"])' "$source_dir/.chezmoidata.toml")
@@ -1820,7 +1942,7 @@ python3 -c 'import tomllib,sys; data=tomllib.load(open(sys.argv[1], "rb"))["data
 
 personal_home="$root/personal/home"
 render_scripts personal
-assert_todo_installer "$root/personal/rendered/run_before_06-install-opencode-todo.sh.tmpl"
+assert_todo_installer "$root/personal/rendered/run_before_06-install-opencode-todo.sh.tmpl" personal
 assert_ponytail_external "$root/personal/rendered/externals.toml"
 assert_not_contains "$root/personal/rendered/externals.toml" '.config/opencode/skills/beads-hub/SKILL.md'
 assert_not_contains "$root/personal/rendered/externals.toml" '.config/opencode/skills/beads-hub-closeout/SKILL.md'
@@ -1838,16 +1960,6 @@ assert_contains "$root/personal/rendered/run_after_15-install-beads-viewer-fork.
 assert_not_contains "$root/personal/rendered/Brewfile" 'brew "bat"'
 assert_not_contains "$root/personal/rendered/Brewfile" 'brew "git-delta"'
 assert_contains "$source_dir/.chezmoi.toml.tmpl" 'sourceDir = {{ .chezmoi.sourceDir | quote }}'
-assert_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'ensure_github_plugin thomasschafer.herdr-kiosk "thomasschafer/herdr-kiosk"'
-assert_not_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'den-tanui/herdr-zoxide'
-assert_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'ensure_github_plugin ez-corp.space-usage "ezcorp-org/herdr-pc-ram-and-cpu-usage-overlay"'
-assert_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'herdr plugin link "$HOME/.config/herdr/plugins/local/angel-o.elio" --enabled'
-assert_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'elio_root="$HOME/.config/herdr/plugins/local/angel-o.elio"'
-assert_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" "ensure_github_plugin persiyanov.reviewr \"$reviewr_source\" \"$reviewr_ref\""
-assert_not_contains "$root/personal/rendered/run_after_30-install-herdr-plugins.sh.tmpl" 'reviewr_root='
-assert_contains "$root/personal/rendered/run_after_40-install-herdr-integrations.sh.tmpl" 'herdr integration install opencode'
-assert_not_contains "$root/personal/rendered/run_after_40-install-herdr-integrations.sh.tmpl" 'herdr integration status'
-assert_not_contains "$root/personal/rendered/run_after_40-install-herdr-integrations.sh.tmpl" 'codex completion'
 mkdir -p "$personal_home/.config/opencode" "$personal_home/.local/bin" \
   "$personal_home/.local/libexec/beads-viewer"
 printf '%s\n' preserved-wbd >"$personal_home/.local/bin/wbd"
@@ -1913,9 +2025,6 @@ assert_contains "$personal_home/.config/herdr-labels/config.toml" 'wbd = "hub vi
 assert_contains "$personal_home/.config/herdr-labels/config.toml" 'wbv = "hub viewer"'
 assert_contains "$personal_home/.config/herdr-labels/config.toml" 'ignored_processes = ["ls", "cat", "pwd", "clear", "git", "direnv", "scutil", "starship"]'
 python3 -c 'import tomllib,sys; data=tomllib.load(open(sys.argv[1], "rb")); assert data["ignored_processes"] == ["ls", "cat", "pwd", "clear", "git", "direnv", "scutil", "starship"]; assert data["process_aliases"] == {"bd": "hub viewer", "bv": "hub viewer", "wbd": "hub viewer", "wbv": "hub viewer"}' "$personal_home/.config/herdr-labels/config.toml"
-assert_contains "$personal_home/.config/zsh/starship.zsh" '[[ ${TERM_PROGRAM:-} == "WarpTerminal" && ${HERDR_ENV:-} != 1 ]]'
-assert_contains "$personal_home/.config/zsh/starship.zsh" "TRANSIENT_PROMPT_PROMPT=''"
-assert_contains "$personal_home/.config/zsh/starship.zsh" 'Keep completed prompts compact in every terminal, including Warp.'
 test -f "$personal_home/.config/opencode/portable.jsonc"
 test -f "$personal_home/.config/opencode/cli.json"
 test -x "$personal_home/.local/bin/herdr-agent-launch"
@@ -1935,17 +2044,9 @@ done
 test ! -e "$personal_home/.config/opencode/agents/planner.md"
 cmp -s "$source_dir/dot_config/opencode/skills/decomposition-rules/SKILL.md" \
   "$personal_home/.config/opencode/skills/decomposition-rules/SKILL.md"
-assert_contains "$personal_home/.config/opencode/agents/integration.md" 'only supplied commands that are clearly repository-wide integration validation'
-assert_contains "$personal_home/.config/opencode/agents/integration.md" 'Refuse and report a blocker for any supplied command that is outside or ambiguous'
-assert_contains "$personal_home/.config/opencode/agents/integration.md" 'may perform its own internal setup or build steps'
-assert_contains "$personal_home/.config/opencode/agents/integration.md" 'Report each exact command and result, including blockers and unrelated pre-existing failures.'
-assert_not_contains "$personal_home/.config/opencode/agents/integration.md" 'full test suites'
 test -f "$personal_home/.config/opencode/commands/orchestrate-task.md"
 test ! -e "$personal_home/.config/opencode/commands/orchestrate-epic.md"
-assert_not_contains "$personal_home/.config/opencode/agents/orchestrator.md" 'orchestration-worker-delivery'
 test ! -e "$personal_home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
-assert_contains "$source_dir/docs/opencode-agent-orchestration.md" 'For each concurrently active worker lane, the orchestrator creates one distinct reviewer session.'
-assert_contains "$personal_home/.config/opencode/agents/orchestrator.md" 'from the recorded worker worktree, not the orchestrator parent checkout'
 cmp -s "$source_dir/dot_config/opencode/skills/terminal-mermaid/SKILL.md" "$personal_home/.config/opencode/skills/terminal-mermaid/SKILL.md"
 assert_contains "$personal_home/.config/opencode/AGENTS.md" 'Keep this personal instruction.'
 assert_not_contains "$personal_home/.config/opencode/AGENTS.md" 'portable-work-beads:start'
@@ -1959,11 +2060,38 @@ test ! -e "$personal_home/.config/opencode/commands/orchestrate-bead.md"
 test -L "$personal_home/.config/starship/current.toml"
 test -f "$personal_home/.config/zsh/portable.zsh"
 test -f "$personal_home/.config/zsh/git-worktrees.zsh"
-assert_contains "$personal_home/.config/zsh/git-worktrees.zsh" "alias gwtl='git wtl'"
-assert_contains "$personal_home/.config/zsh/git-worktrees.zsh" 'gwtco() {'
-assert_contains "$personal_home/.config/zsh/git-worktrees.zsh" 'gwts() {'
-assert_contains "$personal_home/.config/zsh/git-worktrees.zsh" 'cdmain() {'
-assert_contains "$personal_home/.config/zsh/opencode.zsh" "alias warpconf='code ~/.warp/launch_configurations'"
+worktree_test_root="$root/worktree-functions"
+worktree_main="$worktree_test_root/main"
+worktree_checkout="$worktree_test_root/feature"
+mkdir -p "$worktree_test_root/bin" "$worktree_main"
+mkdir -p "$worktree_checkout"
+cat >"$worktree_test_root/bin/git" <<'EOF'
+#!/bin/sh
+if [ "$1" = rev-parse ]; then
+  exit 0
+fi
+case "$*" in
+  "worktree list "*)
+    printf 'worktree %s\nbranch refs/heads/main\n\nworktree %s\nbranch refs/heads/wave3-feature\n\n' \
+      "$WORKTREE_MAIN" "$WORKTREE_CHECKOUT"
+    ;;
+  wtl) printf 'worktree listing\n' ;;
+  "for-each-ref "*)
+    printf '%s\n' "$WORKTREE_CHECKOUT"
+    ;;
+  *) exit 2 ;;
+esac
+EOF
+cat >"$worktree_test_root/bin/fzf" <<'EOF'
+#!/bin/sh
+grep '^wave3-feature	'
+EOF
+chmod +x "$worktree_test_root/bin/git" "$worktree_test_root/bin/fzf"
+worktree_states=$(HOME="$worktree_test_root" PATH="$worktree_test_root/bin:$PATH" \
+  WORKTREE_SOURCE="$personal_home/.config/zsh/git-worktrees.zsh" \
+  WORKTREE_MAIN="$worktree_main" WORKTREE_CHECKOUT="$worktree_checkout" \
+  zsh -dfc 'source "$WORKTREE_SOURCE"; listing=$(eval gwtl); cd "$WORKTREE_CHECKOUT"; cdmain; main=$PWD; gwtco wave3-feature; selected=$PWD; cdmain; gwts; printf "%s|%s|%s|%s\n" "$listing" "$main" "$selected" "$PWD"')
+test "$worktree_states" = "worktree listing|$worktree_main|$worktree_checkout|$worktree_checkout"
 test -f "$personal_home/.config/git/portable.inc"
 test ! -e "$personal_home/README.md"
 test ! -e "$personal_home/tests"
@@ -2006,7 +2134,6 @@ for command in orchestrate-task orchestrate-epic; do
   assert_contains "$personal_beads_home/.config/opencode/commands/$command.md" 'agent: orchestrator'
 done
 assert_contains "$personal_beads_home/.config/opencode/commands/orchestrate-task.md" 'mutate-bead claim <bead-id>'
-assert_contains "$personal_beads_home/.config/opencode/commands/orchestrate-epic.md" 'For an epic, treat the epic as a coordination container and never assign its implementation directly to a worker.'
 test ! -e "$personal_beads_home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
 assert_contains "$personal_beads_home/.config/opencode/AGENTS.md" 'Preserve personal Beads guidance.'
 test "$(grep -Fc '<!-- portable-beads-hub:start -->' "$personal_beads_home/.config/opencode/AGENTS.md")" -eq 1
@@ -2028,7 +2155,7 @@ test -z "$personal_beads_diff"
 
 work_home="$root/work/home"
 render_scripts work
-assert_todo_installer "$root/work/rendered/run_before_06-install-opencode-todo.sh.tmpl"
+assert_todo_installer "$root/work/rendered/run_before_06-install-opencode-todo.sh.tmpl" work
 assert_ponytail_external "$root/work/rendered/externals.toml"
 assert_beads_viewer_externals "$root/work/rendered/externals.toml"
 assert_contains "$root/work/rendered/Brewfile" 'brew "eza"'
@@ -2137,7 +2264,6 @@ assert_contains "$work_home/.config/herdr/config.toml" 'command = "annotate.last
 assert_contains "$work_home/.config/herdr/plugins/config/persiyanov.reviewr/config.toml" 'markdown_view = "rendered"'
 assert_not_contains "$work_home/.config/herdr/plugins/config/persiyanov.reviewr/config.toml" 'file_markdown_renderer = "glow -s dracula -w {width} -"'
 assert_not_contains "$work_home/.config/zsh/opencode.zsh" '{{'
-assert_not_contains "$work_home/.config/zsh/opencode.zsh" 'alias warpconf='
  jq -e --arg plannotator "$plannotator_version" --arg handoff "$handoff_version" '(.plugins[0] | startswith("@slkiser/opencode-quota@")) and (.plugins[1:] == [{"package": ("@plannotator/opencode@" + $plannotator), "options": {"planningAgents": ["plan", "architect"]}}, "opencode-handoff@" + $handoff, "../../.local/share/opencode/orchestration-tracking/src"]) and (.experimental == {"side_threads": true, "todo": true, "subagent_depth": 2, "background_compaction": true}) and (has("plugin") | not) and (.agent.title.model == "openai/gpt-5.6-luna") and (has("permission") | not) and (.agent | has("plan") | not)' "$work_home/.config/opencode/portable.jsonc" >/dev/null
 assert_not_contains "$work_home/.config/opencode/cli.json" 'opencode-todo'
 python3 -c 'import tomllib,sys; tomllib.load(open(sys.argv[1], "rb"))' "$work_home/.config/herdr/config.toml"
@@ -2263,7 +2389,6 @@ cmp -s "$source_dir/dot_config/opencode/skills/terminal-mermaid/SKILL.md" "$exte
 test ! -e "$external_home/.config/opencode/commands/herdr-name.md"
 test ! -e "$external_home/.config/opencode/command/orchestrate-bead.md"
 assert_not_contains "$external_home/.config/opencode/commands/orchestrate-epic.md" 'agent: orchestrator'
-assert_contains "$external_home/.config/opencode/commands/orchestrate-epic.md" 'For now, stop immediately after all workers for the first eligible wave have started successfully in their child workspaces.'
 test ! -e "$external_home/.config/opencode/skills/orchestration-worker-delivery/SKILL.md"
 test ! -e "$external_home/.local/bin/opencode-env"
 test ! -e "$external_home/.local/bin/herdr-agent-launch"

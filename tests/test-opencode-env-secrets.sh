@@ -60,7 +60,6 @@ if output=$(env -i HOME="$HOME" PATH="$PATH" LAUNCH_LOG="$LAUNCH_LOG" zsh "$laun
   echo 'unreadable secrets file unexpectedly succeeded' >&2
   exit 1
 fi
-grep -Fq 'opencode-env: secrets file is not readable' <<<"$output"
 ! grep -Fq 'dummy-unreadable-secret' <<<"$output"
 test "$(wc -l <"$LAUNCH_LOG")" -eq "$before"
 
@@ -75,7 +74,6 @@ if output=$(env -i HOME="$HOME" PATH="$PATH" LAUNCH_LOG="$LAUNCH_LOG" zsh "$laun
   echo 'failing secrets source unexpectedly succeeded' >&2
   exit 1
 fi
-grep -Fq 'opencode-env: failed to source secrets file' <<<"$output"
 ! grep -Fq 'dummy-failed-source-secret' <<<"$output"
 ! grep -Fq 'dummy-source-stdout-marker' <<<"$output"
 ! grep -Fq 'dummy-source-stderr-marker' <<<"$output"

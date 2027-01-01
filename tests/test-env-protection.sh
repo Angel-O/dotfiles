@@ -3,16 +3,35 @@ set -euo pipefail
 
 source_dir=${SOURCE_DIR:-$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)}
 
-python3 - "$source_dir/dot_config/opencode/plugins/env-protection.js" <<'PY'
-import sys
-from pathlib import Path
+node --input-type=module - "$source_dir/dot_config/opencode/plugins/env-protection.js" <<'JS'
+import assert from "node:assert/strict"
+import { pathToFileURL } from "node:url"
 
-source = Path(sys.argv[1]).read_text()
-
-assert 'setup: async (context) => context.tool.hook' not in source
-assert 'const registration = await context.tool.hook("execute.before", async (event) => {' in source
-assert 'return () => registration.dispose()' in source
-assert source.count('registration.dispose()') == 1
-assert 'if (event.tool === "read" && JSON.stringify(event.input ?? "").includes(".env")) {' in source
-assert 'throw new Error("Do not read .env files")' in source
-PY
+const { default: plugin } = await import(pathToFileURL(process.argv[2]))
+let hookName
+let hook
+let disposed = 0
+const dispose = await plugin.setup({
+  tool: {
+    hook: async (name, callback) => {
+      hookName = name
+      hook = callback
+      return { dispose: () => { disposed += 1 } }
+    },
+  },
+})
+assert.equal(hookName, "execute.before")
+assert.equal(typeof hook, "function")
+let rejected = false
+try {
+  await hook({ tool: "read", input: { filePath: "/tmp/project.env" } })
+} catch {
+  rejected = true
+}
+assert.equal(rejected, true)
+await hook({ tool: "read", input: { filePath: "/tmp/project.txt" } })
+await hook({ tool: "write", input: { filePath: "/tmp/project.env" } })
+assert.equal(disposed, 0)
+dispose()
+assert.equal(disposed, 1)
+JS

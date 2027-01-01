@@ -118,7 +118,15 @@ bash tests/run-docker.sh
 
 It renders synthetic personal, work, Ghostty-only, Helix-only, Warp-only, plugin-disabled Herdr, externally managed OpenCode with `opencodeBeads`, disabled-adapter, and legacy pre-integrations homes; verifies work-owned superset files survive; validates templates and syntax; applies twice; checks the paired Beads/Viewer installer and pinned skill deployment; and scans public source for known private identifiers. It does not test macOS GUI behavior, execute network package/plugin/fork installers, initialize a real Beads store, or duplicate fork-owned product tests.
 
-Pull requests and pushes to `main` run the same command on GitHub's standard hosted `ubuntu-24.04` x64 runner. Docker supplies the matching `TARGETARCH` to the Alpine test image, so CI downloads chezmoi's amd64 musl build while local Apple Silicon runs continue to use arm64. Standard GitHub-hosted runners require no additional service and are free for public repositories; private repositories consume the owner's plan allowance and may be billed after its included Actions minutes are exhausted. See GitHub's [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [Actions billing documentation](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions).
+The environment-protection plugin behavior check is standalone and uses the host Node.js runtime; run it with:
+
+```sh
+bash tests/test-env-protection.sh
+```
+
+Tests should assert observable behavior rather than source spelling or instructional copy. For example, run a hook through a fake host and check registration, rejection, permitted inputs, and disposal instead of grepping its implementation; omit assertions for prose-only diagnostics. Keep exact comparisons when the data itself must be preserved, such as reassembled page bytes. Before adding an assertion, ask: what regression would it catch, and would a harmless wording or refactor change still pass? If there is no meaningful behavioral or data contract, omit the assertion.
+
+Pull requests and pushes to `main` run `bash tests/run-docker.sh` on GitHub's standard hosted `ubuntu-24.04` x64 runner. Docker supplies the matching `TARGETARCH` to the Alpine test image, so CI downloads chezmoi's amd64 musl build while local Apple Silicon runs continue to use arm64. Standard GitHub-hosted runners require no additional service and are free for public repositories; private repositories consume the owner's plan allowance and may be billed after its included Actions minutes are exhausted. See GitHub's [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [Actions billing documentation](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions).
 
 ## Dependency Updates
 

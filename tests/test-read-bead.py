@@ -224,7 +224,8 @@ with tempfile.TemporaryDirectory() as temporary:
     assert meta.returncode == 0
     projection = json.loads(meta.stdout.splitlines()[1])
     assert projection == {key: value for key, value in record.items() if key != "description"}
-    assert meta.stdout.endswith("Unchanged — reuse only if the full specification is still in context; after compaction or context loss, rerun with --force.\n")
+    assert meta.stdout.splitlines()[-1].startswith("Unchanged")
+    assert record["description"] not in meta.stdout
     record["title"] = "Current metadata"
     record.pop("dependencies")
     record_file.write_text(json.dumps(record))
@@ -234,7 +235,7 @@ with tempfile.TemporaryDirectory() as temporary:
     assert invoke("--force").stdout == record["description"]
     record["description"] = "Revised\n"
     record_file.write_text(json.dumps(record))
-    assert invoke().stdout == "Description changed since the prior read.\nRevised\n"
+    assert invoke().stdout.endswith("Revised\n")
     receipts = list((root / "state/opencode/bead-reads").glob("*/*.json"))
     assert len(receipts) == 1 and set(json.loads(receipts[0].read_text())) == {"sha256"}
     assert receipts[0].stat().st_mode & 0o077 == 0
@@ -268,7 +269,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert re.fullmatch(r"read-bead example(?: --metadata)?(?: --expand-dependencies)? --page [2-9][0-9]*", command_text)
         args = command_text.split()[2:]
         result = invoke(*args)
-    assert "".join(pieces) == "Description changed since the prior read.\n" + record["description"]
+    assert "".join(pieces).split("\n", 1)[1] == record["description"]
     assert invoke().stdout.startswith("Unchanged")
 
     # Hidden description drift while paging unchanged metadata must reject before body output.
@@ -350,7 +351,7 @@ with tempfile.TemporaryDirectory() as temporary:
     second_body = incident_second.stdout[second_match.end():].encode("utf-8")[:15602].decode("utf-8")
     assert incident_second.stdout.endswith("\nComplete\n")
     incident_stream = first_body + second_body
-    assert incident_stream == "Description changed since the prior read.\n" + record["description"]
+    assert incident_stream.split("\n", 1)[1] == record["description"]
 
     # A metadata-only overflow on unchanged text preserves the existing description receipt.
     record["description"] = "m" * 60000
@@ -362,12 +363,13 @@ with tempfile.TemporaryDirectory() as temporary:
     record_file.write_text(json.dumps(record))
     unchanged_page = invoke("--metadata")
     metadata_stream = finish_paged(unchanged_page, expected_flags=("--metadata",))
-    expected_metadata_stream = (
-        "Metadata (JSON):\n"
-        + json.dumps({key: value for key, value in record.items() if key != "description"}, ensure_ascii=False, sort_keys=True)
-        + "\n\nUnchanged — reuse only if the full specification is still in context; after compaction or context loss, rerun with --force.\n"
-    )
-    assert metadata_stream == expected_metadata_stream
+    metadata_prefix = "Metadata (JSON):\n"
+    assert metadata_stream.startswith(metadata_prefix)
+    metadata, metadata_end = json.JSONDecoder().raw_decode(metadata_stream[len(metadata_prefix):])
+    assert metadata == {key: value for key, value in record.items() if key != "description"}
+    metadata_trailer = metadata_stream[len(metadata_prefix) + metadata_end:]
+    assert metadata_trailer.startswith("\n\nUnchanged")
+    assert record["description"] not in metadata_stream
     assert receipts[0].read_bytes() == receipt_before
 
     # A plain unchanged read retires oversized metadata progress but keeps success.
@@ -390,7 +392,7 @@ with tempfile.TemporaryDirectory() as temporary:
     record["title"] = "updated title only"
     record_file.write_text(json.dumps(record))
     title_drift = invoke(*title_bound_command.split()[2:])
-    assert title_drift.returncode != 0 and not title_drift.stdout and "restart" in title_drift.stderr
+    assert title_drift.returncode != 0 and not title_drift.stdout
     assert invoke().stdout.startswith("Unchanged")
     assert json.loads(receipts[0].read_text()) == {"sha256": hashlib.sha256(record["description"].encode()).hexdigest()}
     record["title"] = "".join(["field"] * 9000)
@@ -508,7 +510,7 @@ with tempfile.TemporaryDirectory() as temporary:
     record["description"] = "n" * 60000
     record_file.write_text(json.dumps(record))
     stale = invoke(*command)
-    assert stale.returncode != 0 and "Page 2/" not in stale.stdout and "restart" in stale.stderr
+    assert stale.returncode != 0 and "Page 2/" not in stale.stdout
 
     # Expanded mode survives every independently fetched continuation.
     record["description"] = "e" * 60000
@@ -526,13 +528,11 @@ with tempfile.TemporaryDirectory() as temporary:
     assert "--expand-dependencies" in re.search(r"Continue with: (read-bead .+)\n", expanded.stdout).group(1)
     expanded_stream = finish_paged(expanded, expected_flags=("--metadata", "--expand-dependencies"))
     projection = {key: value for key, value in record.items() if key != "description"}
-    expected_expanded = (
-        "Metadata (JSON):\n"
-        + json.dumps(projection, ensure_ascii=False, sort_keys=True)
-        + "\n\nDescription changed since the prior read.\n"
-        + record["description"]
-    )
-    assert expanded_stream == expected_expanded
+    expanded_prefix = "Metadata (JSON):\n"
+    assert expanded_stream.startswith(expanded_prefix)
+    expanded_metadata, expanded_metadata_end = json.JSONDecoder().raw_decode(expanded_stream[len(expanded_prefix):])
+    assert expanded_metadata == projection
+    assert expanded_stream[len(expanded_prefix) + expanded_metadata_end:].endswith(record["description"])
     assert '"title": "Nested prerequisite"' in expanded_stream
     expanded_calls = [json.loads(line) for line in calls.read_text().splitlines()[before_expanded:]]
     assert expanded_calls and all(call == ["show", "example", "--json", "--expand-dependencies"] for call in expanded_calls)
@@ -549,7 +549,7 @@ with tempfile.TemporaryDirectory() as temporary:
         env=base_env, capture_output=True, text=True,
     )
     assert second.returncode == 0 and second.stdout.startswith("Page 2/")
-    assert replayed.returncode != 0 and not replayed.stdout and "restart" in replayed.stderr
+    assert replayed.returncode != 0 and not replayed.stdout
     assert len(calls.read_text().splitlines()) == calls_before_replay
     assert invoke().stdout.startswith("Page 1/")
 
@@ -568,7 +568,7 @@ with tempfile.TemporaryDirectory() as temporary:
         [sys.executable, str(HELPER), "example", "--page", "3"],
         env=base_env, capture_output=True, text=True,
     )
-    assert skipped.returncode != 0 and not skipped.stdout and "restart" in skipped.stderr
+    assert skipped.returncode != 0 and not skipped.stdout
     assert len(calls.read_text().splitlines()) == calls_before_skip
     assert invoke("--force").stdout.startswith("Page 1/")
 
@@ -581,7 +581,7 @@ with tempfile.TemporaryDirectory() as temporary:
         [sys.executable, str(HELPER), *lost_command.split()[1:]],
         env=base_env, capture_output=True, text=True,
     )
-    assert lost_result.returncode != 0 and not lost_result.stdout and "restart" in lost_result.stderr
+    assert lost_result.returncode != 0 and not lost_result.stdout
     assert len(calls.read_text().splitlines()) == before_lost
     assert invoke().stdout.startswith("Page 1/")
 
@@ -673,7 +673,7 @@ with tempfile.TemporaryDirectory() as temporary:
         [sys.executable, str(HELPER), *page3_command.split()[1:]],
         env=restart_env, capture_output=True, text=True,
     )
-    assert old_page3.returncode != 0 and not old_page3.stdout and "restart" in old_page3.stderr
+    assert old_page3.returncode != 0 and not old_page3.stdout
     assert len(calls.read_text().splitlines()) == before_old_page3
 
     # Failed advancement of a consumed short page retires its stale progress.
@@ -694,7 +694,7 @@ with tempfile.TemporaryDirectory() as temporary:
         [sys.executable, str(HELPER), "example", "--page", "2"],
         env=progress_failure_env, capture_output=True, text=True,
     )
-    assert retry_short.returncode != 0 and not retry_short.stdout and "restart" in retry_short.stderr
+    assert retry_short.returncode != 0 and not retry_short.stdout
     assert len(calls.read_text().splitlines()) == before_retry
 
     # Failed final receipt replacement also retires the consumed final short page.
@@ -715,7 +715,7 @@ with tempfile.TemporaryDirectory() as temporary:
         [sys.executable, str(HELPER), "example", *final_args],
         env=final_failure_env, capture_output=True, text=True,
     )
-    assert final_retry.returncode != 0 and not final_retry.stdout and "restart" in final_retry.stderr
+    assert final_retry.returncode != 0 and not final_retry.stdout
     assert len(calls.read_text().splitlines()) == before_final_retry
 
     # Existing success that cannot be inspected privately blocks forced delivery.

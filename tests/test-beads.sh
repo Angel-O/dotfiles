@@ -55,6 +55,31 @@ file_inode() {
   printf '%s\n' "$1"
 }
 
+
+assert_go_output_pair() {
+  local command=$1
+  local expected_build=${2:-}
+  awk -F'|' -v command="$command" -v expected_build="$expected_build" '
+    {
+      count = split($3, args, " ")
+      output = ""
+      for (i = 1; i <= count; i++) {
+        if (args[i] == "-o") output = args[i + 1]
+      }
+      package = args[count]
+      path_count = split(output, path_parts, "/")
+      output = path_parts[path_count]
+      if (output != command || package != "./cmd/" command) next
+      if (command == "bd" &&
+          ($2 != "1" || args[3] != "-tags" || args[4] != "gms_pure_go" ||
+           args[5] != "-ldflags" || args[6] != "-X" ||
+           args[7] != "main.Build=" expected_build)) next
+      found = 1
+    }
+    END { exit !found }
+  ' "$case_root/go.log"
+}
+
 for removed in \
   dot_local/bin/executable_wbd \
   dot_local/bin/executable_wbv \
@@ -64,23 +89,6 @@ for removed in \
   test ! -e "$source_dir/$removed" || fail "dotfiles still owns $removed"
 done
 
-grep -Fq 'beads_source_repo="Angel-O/beads"' "$enabled"
-grep -Fq "beads_wanted_ref=\"$beads_ref\"" "$enabled"
-grep -Fq 'viewer_source_repo="Angel-O/beads_viewer"' "$enabled"
-grep -Fq "viewer_wanted_ref=\"$viewer_ref\"" "$enabled"
-grep -Fq 'if [ "$resolved_ref" != "$wanted_ref" ]' "$enabled"
-grep -Fq 'CGO_ENABLED=1 go build -trimpath -tags gms_pure_go' "$enabled"
-grep -Fq -- '-ldflags "-X main.Build=$beads_build" -o "$tmp/bd" ./cmd/bd' "$enabled"
-for command in bv wbd wbv; do
-  grep -Fq 'go build -trimpath -o "$tmp/$command" "./cmd/$command"' "$enabled"
-done
-for script in beads-hub-prefix-internal.sh migrate-beads-hub-prefix.sh migrate-beads-work-to-hub.sh; do
-  grep -Fq 'cp "$tmp/viewer/scripts/$script" "$target_tmp"' "$enabled"
-done
-grep -Fq 'libexec_dir=$HOME/.local/libexec/beads-viewer' "$enabled"
-grep -Fq 'mv "$target_tmp" "$bin_dir/$command"' "$enabled"
-grep -Fq 'mv "$target_tmp" "$libexec_dir/$script"' "$enabled"
-grep -Fq 'Build only the dependency whose pinned pair member is not already installed.' "$enabled"
 grep -Fq 'exit 0' "$disabled"
 ! grep -Fq 'Angel-O/beads_viewer' "$disabled" || fail 'disabled installer contains fork configuration'
 ! grep -Fq 'Angel-O/beads' "$disabled" || fail 'disabled installer contains Beads fork configuration'
@@ -97,7 +105,7 @@ done
 cat >"$case_root/bin/git" <<'EOF'
 #!/bin/sh
 [ "${FAKE_GIT_FAIL:-0}" != 1 ] || exit 91
-if [ "$1" = clone ]; then
+  if [ "$1" = clone ]; then
   source=
   for argument do
     case "$argument" in
@@ -107,11 +115,14 @@ if [ "$1" = clone ]; then
     destination=$argument
   done
   cp -R "$source" "$destination"
-elif [ "$1" = -C ] && [ "$3" = rev-parse ]; then
-  case "$2" in
-    */beads) ref=$FAKE_BEADS_REF ;;
-    */viewer) ref=$FAKE_VIEWER_REF ;;
-  esac
+  elif [ "$1" = -C ] && [ "$3" = rev-parse ]; then
+    case "$2" in
+      */beads) ref=$FAKE_BEADS_REF ;;
+      */viewer) ref=$FAKE_VIEWER_REF ;;
+    esac
+    if [ "${4:-}" = FETCH_HEAD ] && [ -n "${FAKE_RESOLVED_REF:-}" ]; then
+      ref=$FAKE_RESOLVED_REF
+    fi
   if [ "${4:-}" = --short ]; then
     printf '%.7s\n' "$ref"
   else
@@ -153,7 +164,10 @@ for command in bd bv wbd wbv; do
   test -x "$case_root/home/.local/bin/$command"
   test "$("$case_root/home/.local/bin/$command")" = "viewer binary: $command:initial"
 done
-grep -Fq "|1|build -trimpath -tags gms_pure_go -ldflags -X main.Build=$beads_short -o" "$case_root/go.log"
+assert_go_output_pair bd "$beads_short"
+for command in bv wbd wbv; do
+  assert_go_output_pair "$command"
+done
 for script in beads-hub-prefix-internal.sh migrate-beads-hub-prefix.sh migrate-beads-work-to-hub.sh; do
   deployed=$case_root/home/.local/libexec/beads-viewer/$script
   test -x "$deployed"
@@ -163,6 +177,19 @@ test "$(cat "$case_root/home/.local/share/beads-viewer-fork/installed-ref")" = \
   "$expected_pair"
 test ! -e "$case_root/home/.local/bin/wbd.sh"
 go_count=$(wc -l <"$case_root/go.log")
+ref_mismatch_installer=$(render_installer ref-mismatch beads-ref-mismatch "$viewer_ref")
+if HOME=$case_root/home PATH=$case_root/bin:/usr/bin:/bin \
+  FAKE_BEADS_SOURCE=$case_root/beads FAKE_BEADS_REF=beads-ref-mismatch \
+  FAKE_VIEWER_SOURCE=$case_root/viewer FAKE_VIEWER_REF=$viewer_ref \
+  FAKE_RESOLVED_REF=mismatched-resolved-ref FAKE_GO_TAG=must-not-publish \
+  FAKE_GO_LOG=$case_root/go.log sh "$ref_mismatch_installer" 2>"$case_root/ref-mismatch.error"; then
+  fail 'installer accepted a mismatched resolved Beads ref'
+fi
+test "$(wc -l <"$case_root/go.log")" -eq "$go_count"
+test "$(cat "$case_root/home/.local/share/beads-viewer-fork/installed-ref")" = "$expected_pair"
+for command in bd bv wbd wbv; do
+  test "$("$case_root/home/.local/bin/$command")" != "viewer binary: $command:must-not-publish"
+done
 bd_inode=$(file_inode "$case_root/home/.local/bin/bd")
 bv_inode=$(file_inode "$case_root/home/.local/bin/bv")
 wbd_inode=$(file_inode "$case_root/home/.local/bin/wbd")
@@ -320,9 +347,7 @@ if [ -n "${BEADS_VIEWER_SOURCE:-}" ]; then
   if "$case_root/contract-bin/wbd" >"$case_root/wbd.out" 2>&1; then
     fail 'wbd accepted an empty invocation'
   fi
-  grep -Fq 'supported commands:' "$case_root/wbd.out"
   if "$case_root/contract-bin/wbv" --unsupported >"$case_root/wbv.out" 2>&1; then
     fail 'wbv accepted an unsupported invocation'
   fi
-  grep -Fq 'unsupported Viewer invocation' "$case_root/wbv.out"
 fi

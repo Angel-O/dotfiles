@@ -24,7 +24,7 @@ wait_result() {
   local run_id=$1 output
   for _ in $(seq 1 100); do
     output=$(env HOME="$home" "$bin/opencode-env-restart" status "$run_id")
-    if [[ "$output" == *'"status": "succeeded"'* || "$output" == *'"status": "failed"'* ]]; then
+    if python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("status") in {"succeeded", "failed"})' "$output" | grep -Fxq True; then
       printf '%s\n' "$output"
       return 0
     fi
