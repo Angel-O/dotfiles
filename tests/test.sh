@@ -507,6 +507,7 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("skill", "terminal-mermaid", "deny"),
         ("skill", "write-bead", "deny"),
+        ("skill", "write-docs", "deny"),
         ("shell", '"write-bead *"', "deny"),
         ("shell", '"mutate-bead *"', "deny"),
         ("shell", '"*/mutate-bead *"', "deny"),
@@ -550,6 +551,7 @@ contracts = {
         ("read_session", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
         ("skill", "write-bead", "deny"),
+        ("skill", "write-docs", "deny"),
         ("shell", '"write-bead *"', "deny"),
         ("shell", '"mutate-bead *"', "deny"),
         ("shell", '"*/mutate-bead *"', "deny"),
@@ -592,6 +594,7 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("skill", "terminal-mermaid", "deny"),
         ("skill", "write-bead", "deny"),
+        ("skill", "write-docs", "deny"),
         ("subagent", "scope-complexity-reviewer", "allow"),
         ("subagent", "code-style-reviewer", "allow"),
         ("shell", '"write-bead *"', "deny"),
@@ -656,6 +659,7 @@ contracts = {
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
         ("skill", "write-bead", "deny"),
+        ("skill", "write-docs", "deny"),
         ("subagent", "test-scope-reviewer", "allow"),
         ("edit", '"*"', "allow"),
         ("shell", '"write-bead *"', "deny"),
@@ -722,6 +726,7 @@ contracts = {
         ("webfetch", '"*"', "allow"),
         ("skill", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
+        ("skill", "write-docs", "deny"),
         ("subagent", '"*"', "deny"),
         ("subagent", "reviewer", "allow"),
         ("shell", '"wbd create *"', "deny"),
@@ -2235,6 +2240,7 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/testing-rules/SKILL.md
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
+.config/opencode/skills/write-docs/SKILL.md
 .local/bin/mutate-bead
 .local/bin/read-bead
 .local/bin/write-bead

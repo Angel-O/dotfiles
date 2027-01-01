@@ -33,6 +33,9 @@ permissions:
     resource: write-bead
     effect: deny
   - action: skill
+    resource: write-docs
+    effect: deny
+  - action: skill
     resource: "ponytail"
     effect: deny
   - action: skill
