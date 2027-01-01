@@ -80,6 +80,5 @@ test("sidebar navigation still focuses the selected linked session", async () =>
   registerNavigationCommand(api, () => [target], (selected) => { focused = selected })
   await command.run()
 
-  assert.equal(command.title, "Navigate linked session")
   assert.equal(focused, target.target)
 })

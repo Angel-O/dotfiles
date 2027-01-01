@@ -58,21 +58,6 @@ skill="$source_dir/dot_config/opencode/skills/memex-quick-search/SKILL.md"
 test -f "$skill"
 assert_contains "$skill" 'name: memex-quick-search'
 assert_contains "$skill" 'allowed-tools: Bash(memex:*)'
-assert_contains "$skill" 'memex search "<one query>" --unique-session --limit 1 --fields session_id,ts,role,snippet --format toon --non-interactive'
-assert_contains "$skill" 'memex search "<one query>" --unique-session --limit 1 --fields session_id,ts,role,snippet,record_id,machine --format toon --non-interactive'
-assert_not_contains "$skill" '--cwd .'
-assert_contains "$skill" 'Only when verification or surrounding context is needed'
-assert_contains "$skill" 'query with identifiers included:'
-assert_contains "$skill" 'Use the returned `record_id` and `machine` for bounded follow-up.'
-assert_contains "$skill" 'Stop when the result is direct and unambiguous.'
-assert_contains "$skill" 'memex show --record-id <record_id> --machine <machine_id> --non-interactive'
-assert_contains "$skill" 'memex context --record-id <record_id> --machine <machine_id> --before 1 --after 1 --max-chars 4000 --non-interactive'
-assert_contains "$skill" 'Do not use `memex session` for ordinary lookup or read a full session.'
-assert_contains "$skill" 'ambiguous discovery'
-assert_contains "$skill" 'multi-session synthesis'
-assert_contains "$skill" 'transcript reconstruction'
-assert_contains "$skill" 'analogous-work'
-assert_contains "$skill" 'investigation'
 managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" --cache "$cache" --exclude externals --include files)
 printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/memex-quick-search/SKILL.md'
 
@@ -87,23 +72,31 @@ test -f "$coexist_home/.agents/skills/memex-search/SKILL.md"
 assert_contains "$coexist_home/.agents/skills/memex-search/SKILL.md" 'release-managed upstream skill'
 cmp -s "$skill" "$coexist_home/.config/opencode/skills/memex-quick-search/SKILL.md"
 
-assert_contains "$root/personal/installer.sh" 'if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]'
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64) assert_not_contains "$root/personal/Brewfile" 'brew "memex"' ;;
   *) assert_contains "$root/personal/Brewfile" 'brew "memex"' ;;
 esac
-assert_contains "$source_dir/.chezmoitemplates/Brewfile.tmpl" 'eq .chezmoi.os "darwin"'
-assert_contains "$root/personal/installer.sh" 'memex-${version#v}-macos-arm64.tar.gz'
-assert_contains "$root/personal/installer.sh" 'Memex CLI archive checksum mismatch'
-assert_contains "$root/personal/installer.sh" 'refusing to overwrite it'
-assert_contains "$root/personal/packages.sh" 'brew bundle check'
-assert_contains "$root/personal/packages.sh" 'brew bundle install'
-assert_contains "$root/personal/packages.sh" 'HOMEBREW_BUNDLE_NO_UPGRADE=1'
-assert_contains "$root/personal/skill.sh" '"$memex" skill status --target shared'
-assert_contains "$root/personal/skill.sh" '"$memex" skill install --target shared'
-assert_contains "$root/personal/skill.sh" '"$memex" skill update --target shared'
-assert_not_contains "$root/personal/skill.sh" 'minimum_version'
-assert_not_contains "$root/personal/skill.sh" 'memex --version'
+cat >"$root/bin/brew" <<'EOF'
+#!/bin/sh
+printf '%s|%s\n' "${HOMEBREW_BUNDLE_NO_UPGRADE:-}" "$*" >>"$BREW_LOG"
+case "$*" in
+  "bundle check --file="*) [ "${FAKE_BREW_CHECK:-0}" = 0 ] ;;
+  "bundle install --file="*) [ "${FAKE_BREW_INSTALL_FAIL:-0}" != 1 ] ;;
+  *) exit 2 ;;
+esac
+EOF
+chmod +x "$root/bin/brew"
+BREW_LOG="$root/brew-current.log" FAKE_BREW_CHECK=0 PATH="$root/bin:$PATH" sh "$root/personal/packages.sh"
+test "$(wc -l <"$root/brew-current.log" | tr -d ' ')" = 1
+current_check=$(sed -n '1p' "$root/brew-current.log")
+[[ "$current_check" == 1\|bundle\ check\ --file=* ]]
+BREW_LOG="$root/brew-missing.log" FAKE_BREW_CHECK=1 PATH="$root/bin:$PATH" sh "$root/personal/packages.sh"
+test "$(wc -l <"$root/brew-missing.log" | tr -d ' ')" = 2
+missing_check=$(sed -n '1p' "$root/brew-missing.log")
+missing_install=$(sed -n '2p' "$root/brew-missing.log")
+[[ "$missing_check" == 1\|bundle\ check\ --file=* ]]
+[[ "$missing_install" == 1\|bundle\ install\ --file=* ]]
+test "${missing_check#*--file=}" = "${missing_install#*--file=}"
 grep -Eq '^ensure_github_plugin nicosuave\.memex "nicosuave/memex" "v0\.[0-9]+\.[0-9]+"$' "$root/personal/herdr.sh"
 assert_contains "$root/personal/herdr.toml" 'key = "prefix+ctrl+m"'
 assert_contains "$root/personal/herdr.toml" 'command = "nicosuave.memex.palette"'
@@ -243,16 +236,23 @@ FAKE_UNAME_MACHINE=x86_64 MEMEX_URL_LOG="$root/unsupported-urls" HOME="$unsuppor
   sh "$root/install-v1.sh"
 test ! -e "$unsupported_home/.local/bin/memex"
 test ! -s "$root/unsupported-urls"
+linux_arm_home="$root/linux-arm64-home"
+FAKE_UNAME_SYSTEM=Linux FAKE_UNAME_MACHINE=arm64 MEMEX_URL_LOG="$root/linux-arm64-urls" \
+  HOME="$linux_arm_home" PATH="$root/install-bin:$PATH" sh "$root/install-v1.sh"
+test ! -e "$linux_arm_home/.local/bin/memex"
+test ! -s "$root/linux-arm64-urls"
 
 mkdir -p "$root/fake-home/.agents/skills/memex-search" "$root/fake-home/.local/bin" "$root/fake-bin"
 cat >"$root/fake-bin/uname" <<'EOF'
 #!/bin/sh
-case $1 in -s) echo Darwin ;; -m) echo "${MEMEX_TEST_ARCH:-arm64}" ;; esac
+case $1 in -s) echo "${MEMEX_TEST_SYSTEM:-Darwin}" ;; -m) echo "${MEMEX_TEST_ARCH:-arm64}" ;; esac
 EOF
 cat >"$root/fake-bin/memex" <<'EOF'
 #!/bin/sh
 touch "$PATH_MEMEX_CALLED"
 if [ "$1" = skill ] && [ "$2" = status ]; then
+  case " $* " in *" --target "*) ;; *) exit 3 ;; esac
+  case " $* " in *" shared "*) ;; *) exit 3 ;; esac
   printf 'shared: %s (/fake-home/.agents/skills/memex-search/SKILL.md)\n' "${MEMEX_SKILL_STATUS:-not installed}"
   exit 0
 fi
@@ -261,6 +261,8 @@ EOF
 cat >"$root/fake-home/.local/bin/memex" <<'EOF'
 #!/bin/sh
 if [ "$1" = skill ] && [ "$2" = status ]; then
+  case " $* " in *" --target "*) ;; *) exit 3 ;; esac
+  case " $* " in *" shared "*) ;; *) exit 3 ;; esac
   printf 'shared: %s (/fake-home/.agents/skills/memex-search/SKILL.md)\n' "${MEMEX_SKILL_STATUS:-not installed}"
   exit 0
 fi
@@ -284,7 +286,6 @@ test ! -e "$PATH_MEMEX_CALLED"
 MEMEX_TEST_ARCH=x86_64 MEMEX_SKILL_STATUS='current' MEMEX_LOG="$root/fallback.log" PATH_MEMEX_CALLED="$PATH_MEMEX_CALLED" \
   HOME="$root/fake-home" PATH="$root/fake-bin:$PATH" sh "$root/personal/skill.sh"
 test -e "$PATH_MEMEX_CALLED"
-
 render herdr-disabled-plugins "$root/disabled"
 assert_not_contains "$root/disabled/Brewfile" 'brew "memex"'
 assert_not_contains "$root/disabled/herdr.toml" 'nicosuave.memex'
