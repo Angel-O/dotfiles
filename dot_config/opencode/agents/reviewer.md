@@ -32,6 +32,9 @@ permissions:
   - action: skill
     resource: write-bead
     effect: deny
+  - action: skill
+    resource: write-docs
+    effect: deny
   - action: subagent
     resource: scope-complexity-reviewer
     effect: allow
