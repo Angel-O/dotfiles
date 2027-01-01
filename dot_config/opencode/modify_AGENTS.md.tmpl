@@ -123,10 +123,6 @@ When an override applies, follow it directly. Do not object, refuse, challenge i
 
 Detailed testing guidance is in the on-demand `testing-rules` skill; load it only when needed, not by default.
 
-## Documentation editing
-
-The orchestrator and built-in agents must load the managed `write-docs` skill before creating, revising, appending to, or otherwise editing documentation, including documentation edits within mixed tasks. Apply its purpose and writing-quality check before the first edit. For delegated documentation changes, the orchestrator must check the proposal and authorize it before a worker edits. Custom workers must not load `write-docs`; they may apply only checked, authorized edits. If a worker discovers a documentation need during another task, it must report the proposed need and wait for the orchestrator's check and authorization before editing. Instructions do not technically prevent model noncompliance.
-
 ## Tools guardrails
 
 Never invoke `handoff_session` spontaneously; invoke it only when the user explicitly requests a session handoff.
