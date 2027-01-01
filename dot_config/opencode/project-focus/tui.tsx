@@ -1,11 +1,15 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
-import { SyntaxStyle } from "@opentui/core"
+import { EmbeddedTerminalRenderable, SyntaxStyle } from "@opentui/core"
 import { useTerminalDimensions } from "@opentui/solid"
 import { createSignal, onCleanup, Show } from "solid-js"
 import { readProjectFocus, saveProjectFocus } from "./document.js"
+import { selectProjectEditor } from "./editor.js"
 
-function ProjectFocusEditor(props: { api: any; document: { path: string; text: string }; saved: (text: string) => void }) {
+type TerminalOwner = { active: boolean; disposers: Set<() => void> }
+const terminalOwners = new WeakMap<object, TerminalOwner>()
+
+function ProjectFocusEditor(props: { api: any; document: { path: string; exists: boolean; text: string }; saved: (document: any) => void }) {
   const [editor, setEditor] = createSignal<any>(null)
   const terminal = useTerminalDimensions()
   props.api.keymap.layer(() => {
@@ -21,7 +25,7 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
             if (text === undefined) return
             try {
               await saveProjectFocus(props.document.path, text)
-              props.saved(text)
+              props.saved({ ...props.document, exists: true, text })
               props.api.ui.dialog.clear()
             } catch {
               props.api.ui.toast.show({ message: "Could not save Project Focus", variant: "error" })
@@ -51,12 +55,194 @@ function ProjectFocusEditor(props: { api: any; document: { path: string; text: s
   )
 }
 
-function showEditor(api: any, document: { path: string; text: string }, saved: (text: string) => void) {
-  api.ui.dialog.show(() => <ProjectFocusEditor api={api} document={document} saved={saved} />)
+function showBasicEditor(api: any, document: { path: string; exists: boolean; text: string }, refreshed: (document: any) => void) {
+  api.ui.dialog.show(() => <ProjectFocusEditor api={api} document={document} saved={refreshed} />)
   api.ui.dialog.set({ size: "xlarge", centered: true })
 }
 
-function ProjectFocusViewer(props: { api: any; document: { path: string; text: string }; saved: (text: string) => void }) {
+function showEditor(api: any, document: { path: string; exists: boolean; text: string }, refreshed: (document: any) => void) {
+  const command = selectProjectEditor()
+  if (!command) {
+    showBasicEditor(api, document, refreshed)
+    return
+  }
+
+  const reload = async () => {
+    const current = await readProjectFocus(api.location?.directory ?? "")
+    refreshed(current)
+    return current
+  }
+  const startupFallback = async () => {
+    try {
+      const current = await reload()
+      if (current.path) showBasicEditor(api, current, refreshed)
+      else {
+        api.ui.dialog.clear()
+        api.ui.toast.show({ message: "Could not load Project Focus", variant: "error" })
+      }
+    } catch {
+      api.ui.dialog.clear()
+      api.ui.toast.show({ message: "Could not load Project Focus", variant: "error" })
+    }
+  }
+  api.ui.dialog.show(() => (
+    <ProjectFocusTerminal
+      api={api}
+      path={document.path}
+      command={command}
+      owner={terminalOwners.get(api)}
+      onExit={reload}
+      onStartFailure={startupFallback}
+    />
+  ))
+  api.ui.dialog.set({ size: "xlarge", centered: true })
+}
+
+function ProjectFocusTerminal(props: { api: any; path: string; command: string; owner?: TerminalOwner; onExit: () => Promise<any>; onStartFailure: () => Promise<void> }) {
+  const terminal = useTerminalDimensions()
+  let container: any
+  let embedded: any
+  let child: any
+  let disposed = false
+
+  const remove = () => {
+    if (disposed) return
+    disposed = true
+    props.owner?.disposers.delete(remove)
+    const keyInput = props.api.renderer.keyInput
+    keyInput.off("keypress", onKeypress)
+    keyInput.off("paste", onPaste)
+    keyInput.off("keyrelease", onKeyrelease)
+
+    const process = child
+    child = undefined
+    try {
+      process?.terminal.close()
+    } catch {}
+    try {
+      process?.kill()
+    } catch {}
+
+    const terminalView = embedded
+    embedded = undefined
+    if (!terminalView) return
+    try {
+      if (container && terminalView.parent === container) container.remove(terminalView)
+    } catch {}
+    try {
+      // destroy() blurs the renderable and releases its native keyrelease forwarder.
+      terminalView.destroy()
+    } catch {}
+  }
+
+  const ownsInput = () => !disposed && Boolean(embedded?.focused)
+
+  const onKeypress = (event: any) => {
+    if (!ownsInput()) return
+    embedded.handleKeyPress(event)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const onPaste = (event: any) => {
+    if (!ownsInput()) return
+    embedded.handlePaste(event)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const onKeyrelease = (event: any) => {
+    if (!ownsInput()) return
+    // The prepended global listener runs before EmbeddedTerminalRenderable's internal release listener.
+    embedded.handleKeyPress(event)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  const mount = (value: any) => {
+    if (!value || embedded || disposed) return
+    container = value
+    try {
+      embedded = new EmbeddedTerminalRenderable(props.api.renderer, {
+        id: "project-focus-embedded-editor",
+        width: "100%",
+        height: "100%",
+        flexGrow: 1,
+        flexBasis: 0,
+        minHeight: 0,
+        cols: 1,
+        rows: 1,
+        onData: (data: Uint8Array) => child?.terminal.write(data),
+        onTerminalResize: (cols: number, nextRows: number) => child?.terminal.resize(cols, nextRows),
+      })
+      container.add(embedded)
+      embedded.focus()
+      const keyInput = props.api.renderer.keyInput
+      const addFirst = keyInput.prependListener?.bind(keyInput) ?? keyInput.on.bind(keyInput)
+      addFirst("keypress", onKeypress)
+      addFirst("paste", onPaste)
+      addFirst("keyrelease", onKeyrelease)
+      if (props.owner) {
+        if (!props.owner.active) {
+          remove()
+          return
+        }
+        props.owner.disposers.add(remove)
+      }
+
+      void (async () => {
+        try {
+          await new Promise<void>((resolve) => props.api.renderer.requestAnimationFrame(() => resolve()))
+          await new Promise<void>((resolve) => props.api.renderer.requestAnimationFrame(() => resolve()))
+          if (disposed || !embedded) return
+          const layout = embedded.getComputedLayout()
+          const columns = Math.max(1, Math.floor(layout.width))
+          const rows = Math.max(1, Math.floor(layout.height))
+          if (!layout.width || !layout.height) throw new Error("Embedded terminal has no measured viewport")
+          const editorProcess = Bun.spawn([props.command, props.path], {
+            terminal: {
+              cols: columns,
+              rows,
+              data: (_pty: any, data: Uint8Array) => embedded?.write(data),
+            },
+          })
+          child = editorProcess
+          void editorProcess.exited.then(async () => {
+            if (disposed) return
+            try {
+              await props.onExit()
+            } catch {
+              props.api.ui.toast.show({ message: "Could not reload Project Focus", variant: "error" })
+            }
+            if (!disposed) props.api.ui.dialog.clear()
+          })
+        } catch {
+          remove()
+          void props.onStartFailure()
+        }
+      })()
+    } catch (error) {
+      remove()
+      void props.onStartFailure()
+    }
+  }
+
+  props.api.keymap.layer(() => ({
+    mode: "modal",
+    target: () => embedded,
+    commands: [
+      { bind: "escape", run: () => {} },
+      { bind: "ctrl+c", run: () => {} },
+    ],
+  }))
+  onCleanup(remove)
+  return (
+    <box flexDirection="column" gap={1} width="100%" height={Math.max(1, Math.floor(terminal().height * 0.8) - 1)} paddingX={3} paddingY={1}>
+      <text selectable={false} flexShrink={0}>{props.path}</text>
+      <box ref={mount} flexGrow={1} flexBasis={0} minHeight={0} />
+    </box>
+  )
+}
+
+function ProjectFocusViewer(props: { api: any; document: { path: string; exists: boolean; text: string }; saved: (document: any) => void }) {
   const [viewport, setViewport] = createSignal<any>(null)
   const terminal = useTerminalDimensions()
   const theme = props.api.theme
@@ -131,6 +317,8 @@ function ProjectFocusViewer(props: { api: any; document: { path: string; text: s
 export default Plugin.define({
   id: "project-focus.sidebar",
   setup(api: any) {
+    const owner: TerminalOwner = { active: true, disposers: new Set() }
+    terminalOwners.set(api, owner)
     const [document, setDocument] = createSignal<any>(null)
     const load = async () => {
       try {
@@ -163,7 +351,7 @@ export default Plugin.define({
                     event.preventDefault()
                     const current = await load()
                     if (current?.path) {
-                      showEditor(api, current, (text) => setDocument({ ...current, exists: true, text }))
+                      showEditor(api, current, setDocument)
                     }
                   }}
                 >
@@ -181,7 +369,7 @@ export default Plugin.define({
                     event.preventDefault()
                     const current = await load()
                     if (current?.path) {
-                      api.ui.dialog.show(() => <ProjectFocusViewer api={api} document={current} saved={(text) => setDocument({ ...current, exists: true, text })} />)
+                      api.ui.dialog.show(() => <ProjectFocusViewer api={api} document={current} saved={setDocument} />)
                       api.ui.dialog.set({ size: "xlarge", centered: true })
                     }
                   }}
@@ -197,7 +385,7 @@ export default Plugin.define({
                     event.preventDefault()
                     const current = await load()
                     if (current?.path) {
-                      showEditor(api, current, (text) => setDocument({ ...current, exists: true, text }))
+                      showEditor(api, current, setDocument)
                     }
                   }}
                 >
@@ -210,6 +398,17 @@ export default Plugin.define({
         </Show>
       ),
     })
-    return slot
+    return () => {
+      if (!owner.active) return
+      owner.active = false
+      for (const dispose of [...owner.disposers]) {
+        try {
+          dispose()
+        } catch {}
+      }
+      owner.disposers.clear()
+      slot()
+      if (terminalOwners.get(api) === owner) terminalOwners.delete(api)
+    }
   },
 })
