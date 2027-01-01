@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import hashlib
 import os
 import runpy
 from pathlib import Path
@@ -26,25 +27,58 @@ def main():
         stub_dir = root / "bin"
         stub_dir.mkdir()
         log = root / "calls.jsonl"
+        cwd_log = root / "cwd.txt"
+        closeout_log = root / "closeout-calls.jsonl"
+        home = root / "home"
+        state = root / "state"
+        caller = root / "caller"
+        home.mkdir()
+        caller.mkdir()
+        caller = caller.resolve()
         stub = stub_dir / "wbd"
         stub.write_text("""#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ["WBD_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
+with open(os.environ["WBD_CWD_LOG"], "a") as output:
+    output.write(os.getcwd() + "\\n")
 print(os.environ.get("RECEIPT", '[]'))
 sys.stderr.write(os.environ.get("DIAGNOSTIC", ""))
 raise SystemExit(int(os.environ.get("STATUS", "0")))
-""")
+        """)
         stub.chmod(0o755)
+        closeout = home / ".config/opencode/skills/beads-hub-closeout/closeout.sh"
+        closeout.parent.mkdir(parents=True)
+        closeout.write_text("""#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["CLOSEOUT_LOG"], "a") as output:
+    output.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd()}) + "\\n")
+sys.stdout.write(os.environ.get("CLOSEOUT_STDOUT", ""))
+sys.stderr.write(os.environ.get("CLOSEOUT_DIAGNOSTIC", ""))
+raise SystemExit(int(os.environ.get("CLOSEOUT_STATUS", "0")))
+""")
+        closeout.chmod(0o755)
 
-        def invoke(*args, receipt, status="0", diagnostic=""):
+        def invoke(*args, receipt, status="0", diagnostic="", closeout_stdout="",
+                   closeout_status="0", closeout_diagnostic="", cwd=None):
             log.unlink(missing_ok=True)
+            cwd_log.unlink(missing_ok=True)
+            closeout_log.unlink(missing_ok=True)
             env = os.environ.copy()
-            env.update(PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(log), RECEIPT=receipt,
-                       STATUS=status, DIAGNOSTIC=diagnostic)
-            result = subprocess.run([str(HELPER), *args], text=True, capture_output=True, env=env)
+            env.update(PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(log),
+                       WBD_CWD_LOG=str(cwd_log), RECEIPT=receipt,
+                       STATUS=status, DIAGNOSTIC=diagnostic, HOME=str(home),
+                       XDG_STATE_HOME=str(state), CLOSEOUT_LOG=str(closeout_log),
+                       CLOSEOUT_STDOUT=closeout_stdout, CLOSEOUT_STATUS=closeout_status,
+                       CLOSEOUT_DIAGNOSTIC=closeout_diagnostic)
+            result = subprocess.run(
+                [str(HELPER), *args], cwd=cwd, text=True, capture_output=True, env=env
+            )
             calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return result, calls
+
+        def closeout_calls():
+            return [json.loads(line) for line in closeout_log.read_text().splitlines()] if closeout_log.exists() else []
 
         cases = (
             (("claim", "sample-1"), [{"id": "sample-1", "status": "in_progress", "assignee": "agent"}]),
@@ -183,6 +217,235 @@ raise SystemExit(int(os.environ.get("STATUS", "0")))
             result, calls = invoke(*args, receipt="[]")
             assert result.returncode != 0 and not calls
             assert "Confirmed" not in result.stdout
+
+        record_hash = hashlib.sha256(b"sample-1").hexdigest() + ".json"
+        state_root = state / "opencode/bead-reads"
+        state_root.mkdir(parents=True)
+        state_root.chmod(0o700)
+
+        def make_receipt(session_name, name=record_hash, contents="receipt"):
+            session = state_root / session_name
+            session.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = session / name
+            path.write_text(contents)
+            path.chmod(0o600)
+            return path
+
+        first = "a" * 64
+        second = "b" * 64
+        completed = make_receipt(first, contents="completed")
+        interrupted = make_receipt(second, contents="interrupted")
+        unrelated_id = make_receipt(first, "c" * 64 + ".json")
+        unrelated_file = make_receipt(first, "unrelated.json")
+        non_session = state_root / "not-a-session"
+        non_session.mkdir(mode=0o700)
+        result, calls = invoke(
+            "close", "sample-1", "--reason", " literal reason ",
+            receipt='[{"id":"sample-1","status":"closed"}]',
+            diagnostic="provider note\n", cwd=caller,
+        )
+        assert result.returncode == 0 and result.stdout == "Confirmed close sample-1\n"
+        assert result.stderr == "provider note\n"
+        assert calls == [["close", "sample-1", "--reason", " literal reason ", "--json"]]
+        assert cwd_log.read_text().splitlines() == [str(caller)]
+        assert not closeout_calls()
+        assert not completed.exists() and not interrupted.exists()
+        assert (state_root / first).is_dir()
+        assert unrelated_id.exists() and unrelated_file.exists()
+        assert not (state_root / second).exists()
+        assert non_session.is_dir()
+        result, calls = invoke(
+            "close", "sample-1", "--reason", "done",
+            receipt='[{"id":"sample-1","status":"closed"}]',
+        )
+        assert result.returncode == 0 and result.stdout == "Confirmed close sample-1\n"
+        assert result.stderr == ""
+        assert calls == [["close", "sample-1", "--reason", "done", "--json"]]
+        assert not closeout_calls()
+        assert (state_root / first).is_dir()
+        assert unrelated_id.exists() and unrelated_file.exists()
+        assert (state_root / "not-a-session").is_dir()
+
+        for literal_reason in ("--pr", "--commit"):
+            target = make_receipt("d" * 64)
+            result, calls = invoke(
+                "close", "sample-1", "--reason", literal_reason,
+                receipt='[{"id":"sample-1","status":"closed"}]',
+            )
+            assert result.returncode == 0
+            assert calls == [["close", "sample-1", "--reason", literal_reason, "--json"]]
+            assert not closeout_calls() and not target.exists()
+        direct_json_target = make_receipt("8" * 64)
+        result, calls = invoke(
+            "close", "sample-1", "--reason", "done", "--json",
+            receipt='[{"id":"sample-1","status":"closed"}]',
+        )
+        assert result.returncode == 0
+        assert calls == [["close", "sample-1", "--reason", "done", "--json"]]
+        assert not closeout_calls() and not direct_json_target.exists()
+
+        pr_url = "https://example.invalid/pull/1"
+        pr_output = (
+            "closeout complete: merge " + "a" * 40
+            + " on base branch main; item closed.\n"
+        )
+        pr_target = make_receipt("e" * 64)
+        result, calls = invoke(
+            "close", "sample-1", "--pr", pr_url,
+            receipt="[]", closeout_stdout=pr_output,
+            closeout_diagnostic="viewer note\n", cwd=caller,
+        )
+        assert result.returncode == 0 and result.stdout == pr_output
+        assert result.stderr == "viewer note\n" and not calls
+        assert closeout_calls() == [
+            {"argv": ["sample-1", pr_url], "cwd": str(caller)}
+        ]
+        assert not pr_target.exists()
+
+        commit_sha = "B" * 40
+        commit_branch = "integration"
+        commit_output = (
+            "closeout complete: commit " + commit_sha.lower()
+            + " on reference branch integration; item already closed.\n"
+        )
+        commit_target = make_receipt("f" * 64)
+        result, calls = invoke(
+            "close", "sample-1", "--commit", commit_sha, commit_branch,
+            receipt="[]", closeout_stdout=commit_output, cwd=caller,
+        )
+        assert result.returncode == 0 and result.stdout == commit_output
+        assert not calls and not commit_target.exists()
+        assert closeout_calls() == [
+            {"argv": ["sample-1", "--commit", commit_sha, commit_branch], "cwd": str(caller)}
+        ]
+
+        for args in (
+            ("close", "sample-1", "--pr"),
+            ("close", "sample-1", "--pr", pr_url, "extra"),
+            ("close", "sample-1", "--commit", commit_sha),
+            ("close", "sample-1", "--commit", commit_sha, commit_branch, "extra"),
+            ("close", "sample-1", "--reason", "done", "--pr", pr_url),
+            ("close", "sample-1", "--reason", "done", "--commit", commit_sha, commit_branch),
+            ("close", "sample-1", "--pr", "--commit"),
+            ("close", "sample-1", "--pr", "--reason"),
+            ("close", "sample-1", "--pr", "--reason=done"),
+            ("close", "sample-1", "--commit", commit_sha, "--pr"),
+            ("close", "sample-1", "--commit", commit_sha, "--reason"),
+            ("close", "sample-1", "--commit", commit_sha, "--reason=done"),
+            ("close", "sample-1", "--pr=" + pr_url),
+        ):
+            target = make_receipt("1" * 64)
+            result, calls = invoke(*args, receipt='[{"id":"sample-1","status":"closed"}]')
+            assert result.returncode != 0 and not calls and not closeout_calls(), args
+            assert target.exists()
+
+        target = make_receipt("2" * 64)
+        result, calls = invoke(
+            "close", "sample-1", "--reason", "done",
+            receipt='[{"id":"sample-1","status":"closed"}]', status="1",
+            diagnostic="provider failure\n",
+        )
+        assert result.returncode != 0 and "provider failure" in result.stderr
+        assert len(calls) == 1 and not closeout_calls() and target.exists()
+        result, calls = invoke(
+            "close", "sample-1", "--reason", "done",
+            receipt='[{"id":"sample-1","status":"open"}]',
+        )
+        assert result.returncode != 0 and len(calls) == 1 and target.exists()
+        for output, status in (
+            ("not confirmed\n", "0"),
+            (
+                "closeout complete: merge " + "d" * 40
+                + " on base branch main; item closed.\n",
+                "1",
+            ),
+        ):
+            result, calls = invoke(
+                "close", "sample-1", "--pr", pr_url, receipt="[]",
+                closeout_stdout=output, closeout_status=status,
+            )
+            assert result.returncode != 0 and not calls and target.exists()
+            assert len(closeout_calls()) == 1
+        result, calls = invoke(
+            "close", "sample-1", "--commit", commit_sha, commit_branch,
+            receipt="[]",
+            closeout_stdout=(
+                "closeout complete: commit " + "c" * 40
+                + " on reference branch integration; item closed.\n"
+            ),
+        )
+        assert result.returncode != 0 and not calls and target.exists()
+        assert len(closeout_calls()) == 1
+
+        unsafe_link_session = "3" * 64
+        unsafe_link = state_root / unsafe_link_session
+        unsafe_link.mkdir(mode=0o700)
+        outside = root / "outside.json"
+        outside.write_text("untouched")
+        os.symlink(outside, unsafe_link / record_hash)
+        nonregular_session = "4" * 64
+        nonregular = state_root / nonregular_session
+        nonregular.mkdir(mode=0o700)
+        (nonregular / record_hash).mkdir(mode=0o700)
+        loose_session = "5" * 64
+        loose = make_receipt(loose_session)
+        loose.chmod(0o644)
+        safe = make_receipt("6" * 64)
+        result, calls = invoke(
+            "close", "sample-1", "--pr", pr_url, receipt="[]",
+            closeout_stdout=pr_output, closeout_diagnostic="",
+        )
+        assert result.returncode == 0 and result.stderr
+        assert outside.read_text() == "untouched" and (unsafe_link / record_hash).is_symlink()
+        assert (nonregular / record_hash).is_dir() and loose.exists() and not safe.exists()
+        assert calls == [] and len(closeout_calls()) == 1
+        assert unsafe_link_session not in result.stderr and "sample-1" not in result.stderr
+
+        rmdir_state = root / "rmdir-state"
+        rmdir_root = rmdir_state / "opencode/bead-reads"
+        rmdir_root.mkdir(parents=True)
+        rmdir_root.chmod(0o700)
+        rmdir_session = "7" * 64
+        rmdir_session_path = rmdir_root / rmdir_session
+        rmdir_session_path.mkdir(mode=0o700)
+        rmdir_target = rmdir_session_path / record_hash
+        rmdir_target.write_text("receipt")
+        rmdir_target.chmod(0o600)
+        rmdir_root.chmod(0o500)
+        rmdir_log = root / "rmdir-calls.jsonl"
+        rmdir_log.touch()
+        rmdir_cwd_log = root / "rmdir-cwd.txt"
+        rmdir_cwd_log.touch()
+        env = os.environ.copy()
+        env.update(
+            PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(rmdir_log),
+            WBD_CWD_LOG=str(rmdir_cwd_log), RECEIPT='[{"id":"sample-1","status":"closed"}]',
+            STATUS="0", DIAGNOSTIC="", HOME=str(home), XDG_STATE_HOME=str(rmdir_state),
+            CLOSEOUT_LOG=str(closeout_log),
+        )
+        child_options = {}
+        if os.geteuid() == 0:
+            nonprivileged_uid = 65534
+            nonprivileged_gid = 65534
+            os.chmod(root, 0o755)
+            for path in (
+                rmdir_state, rmdir_state / "opencode", rmdir_root,
+                rmdir_session_path, rmdir_target, rmdir_log, rmdir_cwd_log,
+            ):
+                os.chown(path, nonprivileged_uid, nonprivileged_gid)
+            os.chown(stub, nonprivileged_uid, nonprivileged_gid)
+            child_options["preexec_fn"] = lambda: (
+                os.setgid(nonprivileged_gid), os.setuid(nonprivileged_uid)
+            )
+        result = subprocess.run(
+            [str(HELPER), "close", "sample-1", "--reason", "done"],
+            cwd=caller, env=env, text=True, capture_output=True, **child_options,
+        )
+        assert result.returncode == 0 and result.stdout == "Confirmed close sample-1\n"
+        assert result.stderr and not rmdir_target.exists()
+        assert rmdir_session_path.is_dir()
+        rmdir_root.chmod(0o700)
+
     print("mutate-bead isolated receipt checks: PASS")
 
 

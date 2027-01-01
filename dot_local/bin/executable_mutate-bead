@@ -2,7 +2,12 @@
 """Run one single-Bead mutation and confirm its post-state receipt."""
 
 import json
+import errno
+import hashlib
+import os
+from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 
@@ -14,18 +19,20 @@ unclaim <id> --reason <text> [--force]
 update <id> [--title <text>] [--description <text>] [--priority P0-P4]
              [--status <status>] [--add-label <label[,label...]> ...]
              [--context <registered-ctx> ... | --contextless]
-close <id> --reason <text>
+close <id> --reason <text> | --pr <URL> | --commit <SHA> <branch>
 reopen <id> --reason <text>
 description <id> <complete-description>  (architect-only managed form)
 
 Updates validate requested post-state. --add-label is repeatable and accepts
 comma-separated labels. Context selectors are full ctx:-prefixed values.
-Successful mutations print: Confirmed <operation> <id>
+Direct mutations print: Confirmed <operation> <id>. Correlated close prints the
+Viewer closeout result; success requires its closeout-complete output.
 Internal wbd JSON is consumed by this helper. Empty reopen output may be a
 no-op; report it as unconfirmed. Stop and report every uncertainty without retry.
 Use --force only for an authorized abandoned claim."""
 OPERATIONS = {"claim", "unclaim", "update", "close", "reopen"}
 VALUE_OPTIONS = {"--title", "--description", "--priority", "--add-label", "--context", "--status"}
+SESSION_DIRECTORY = re.compile(r"[0-9a-f]{64}")
 
 
 def has_json_flag(options):
@@ -168,6 +175,116 @@ def check_update(issue, fields):
     return True
 
 
+def close_route(options):
+    if options and options[0] == "--pr":
+        if len(options) == 2 and options[1].partition("=")[0] not in {
+            "--pr", "--commit", "--reason",
+        }:
+            return "pr", [options[1]], None
+        raise ValueError("incomplete or unsupported correlated close route")
+    if options and options[0] == "--commit":
+        if len(options) == 3 and not any(
+            option.partition("=")[0] in {"--pr", "--commit", "--reason"}
+            for option in options[1:]
+        ):
+            return "commit", options, options[1]
+        raise ValueError("incomplete or unsupported correlated close route")
+    if options and options[0].partition("=")[0] in {"--pr", "--commit"}:
+        raise ValueError("incomplete or unsupported correlated close route")
+
+    index = 0
+    while index < len(options):
+        option = options[index]
+        if option.partition("=")[0] in {"--pr", "--commit"}:
+            raise ValueError("correlated close route cannot be combined with other options")
+        if option == "--reason" and index + 1 < len(options):
+            index += 2
+        else:
+            index += 1
+    return None
+
+
+def confirmed_closeout(stdout, mode, expected_sha):
+    verb, branch_kind = ("merge", "base") if mode == "pr" else ("commit", "reference")
+    result = re.fullmatch(
+        "closeout complete: " + verb + r" ([0-9a-f]{40}) on "
+        + branch_kind
+        + r" branch [^\r\n]+; item (?:closed|already closed)\.\n",
+        stdout,
+    )
+    if result is None:
+        return False
+    return mode != "commit" or result.group(1) == expected_sha.lower()
+
+
+def private_directory(path):
+    info = path.lstat()
+    return (
+        stat.S_ISDIR(info.st_mode)
+        and info.st_uid == os.geteuid()
+        and info.st_mode & 0o077 == 0
+    )
+
+
+def cleanup_receipts(record_id):
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    root = state_home / "opencode/bead-reads"
+    receipt_name = hashlib.sha256(record_id.encode("utf-8")).hexdigest() + ".json"
+    incomplete = False
+    try:
+        if not private_directory(root):
+            return True
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+    try:
+        sessions = list(root.iterdir())
+    except OSError:
+        return True
+    for session in sessions:
+        if SESSION_DIRECTORY.fullmatch(session.name) is None:
+            continue
+        try:
+            if not private_directory(session):
+                incomplete = True
+                continue
+            receipt = session / receipt_name
+            try:
+                info = receipt.lstat()
+            except FileNotFoundError:
+                continue
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077
+            ):
+                incomplete = True
+                continue
+            receipt.unlink()
+            try:
+                session.rmdir()
+            except FileNotFoundError:
+                pass
+            except OSError as error:
+                if error.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                    incomplete = True
+        except OSError:
+            incomplete = True
+    return incomplete
+
+
+def finish_close(stdout, stderr, record_id):
+    if stdout:
+        sys.stdout.write(stdout)
+    if stderr:
+        sys.stderr.write(stderr)
+    if cleanup_receipts(record_id):
+        print("mutate-bead: local receipt cleanup incomplete", file=sys.stderr)
+    return 0
+
+
 def main(args):
     if args in (["--help"], ["-h"]):
         print(HELP)
@@ -192,6 +309,35 @@ def main(args):
     if not description_form and has_help_flag(options):
         print(HELP)
         return 0
+    if operation == "close":
+        try:
+            route = close_route(options)
+        except ValueError as error:
+            return fail(operation, record_id, str(error))
+        if route is not None:
+            mode, route_args, expected_sha = route
+            command = [
+                str(Path.home() / ".config/opencode/skills/beads-hub-closeout/closeout.sh"),
+                record_id,
+                *route_args,
+            ]
+            try:
+                result = subprocess.run(command, capture_output=True, text=True)
+            except OSError as error:
+                return fail(operation, record_id, "could not invoke closeout", str(error))
+            if result.returncode:
+                if result.stdout:
+                    sys.stdout.write(result.stdout)
+                if result.stderr:
+                    sys.stderr.write(result.stderr)
+                return result.returncode
+            if not confirmed_closeout(result.stdout, mode, expected_sha):
+                if result.stdout:
+                    sys.stdout.write(result.stdout)
+                if result.stderr:
+                    sys.stderr.write(result.stderr)
+                return fail(operation, record_id, "closeout result is unconfirmed")
+            return finish_close(result.stdout, result.stderr, record_id)
     has_json = not description_form and has_json_flag(options)
     if description_form:
         if len(options) != 1:
@@ -241,6 +387,8 @@ def main(args):
     if result.stderr:
         sys.stderr.write(result.stderr)
     print(f"Confirmed {operation} {record_id}")
+    if operation == "close" and cleanup_receipts(record_id):
+        print("mutate-bead: local receipt cleanup incomplete", file=sys.stderr)
     return 0
 
 

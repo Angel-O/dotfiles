@@ -54,12 +54,6 @@ for role, (filename, architect) in roles.items():
     if role in {"worker", "reviewer", "investigator", "integration"}:
         for skill_name in ("ponytail", "beads-hub", "beads-hub-closeout", "delivery-closeout-router"):
             assert action_decision(rules, "skill", skill_name) == "deny", (role, skill_name)
-        close_bead_commands = (
-            "close-bead synthetic --reason done",
-            "/usr/local/bin/close-bead synthetic --reason done",
-        )
-        for command in close_bead_commands:
-            assert decision(rules, command) == "deny", (role, command)
         expected_shell = [
             ("shell", "write-bead", "deny"), ("shell", "write-bead *", "deny"),
             ("shell", "wbd", "deny"), ("shell", "wbd *", "deny"),
@@ -83,14 +77,6 @@ for role, (filename, architect) in roles.items():
             else [("shell", "read-bead *--expand-dependencies*", "deny")]
         )
         shell_rules = [rule for rule in rules if rule[0] == "shell"]
-        close_bead_denies = [
-            rule
-            for rule in shell_rules
-            if rule[2] == "deny"
-            and rule[1] != "*"
-            and any(fnmatch.fnmatchcase(command, rule[1]) for command in close_bead_commands)
-        ]
-        shell_rules = [rule for rule in shell_rules if rule not in close_bead_denies]
         start = shell_rules.index(("shell", "write-bead", "deny"))
         assert shell_rules[start:] == expected_shell, role
     else:

@@ -854,29 +854,6 @@ for name, (mode, expected) in contracts.items():
             re.MULTILINE,
         )
     ]
-    all_permissions[name] = actual
-    close_bead_commands = (
-        "close-bead synthetic --reason done",
-        "/usr/local/bin/close-bead synthetic --reason done",
-    )
-    close_bead_denies = [
-        rule
-        for rule in actual
-        if rule[0].strip('"') == "shell"
-        and rule[2] == "deny"
-        and rule[1].strip('"') != "*"
-        and any(fnmatchcase(command, rule[1].strip('"')) for command in close_bead_commands)
-    ]
-    for command in close_bead_commands:
-        matches = [
-            effect
-            for action, resource, effect in actual
-            if action.strip('"') in {"*", "shell"}
-            and fnmatchcase(command, resource.strip('"'))
-        ]
-        allowed = matches[-1] == "allow" if matches else False
-        assert allowed == (name == "orchestrator"), (name, command, matches)
-    actual = [rule for rule in actual if rule not in close_bead_denies]
     if name in {"integration", "investigator", "reviewer", "worker"}:
         start = expected.index(("shell", '"write-bead *"', "deny"))
         tail = [
@@ -917,6 +894,8 @@ for name, (mode, expected) in contracts.items():
     elif name == "test-scope-reviewer":
         expected.remove(("skill", "ponytail", "allow"))
     assert actual == expected, (name, actual)
+    all_permissions[name] = actual
+
     if name in {"integration", "reviewer"}:
         assert "create or include diagrams" in text
 
@@ -2387,7 +2366,6 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
 .config/opencode/skills/write-docs/SKILL.md
-.local/bin/close-bead
 .local/bin/mutate-bead
 .local/bin/read-bead
 .local/bin/write-bead
@@ -2461,7 +2439,6 @@ EOF
 apply_fixture beads-integration-disabled
 test ! -e "$integration_disabled_home/.local/bin/wbd"
 test ! -e "$integration_disabled_home/.local/bin/mutate-bead"
-test ! -e "$integration_disabled_home/.local/bin/close-bead"
 test ! -e "$integration_disabled_home/.local/bin/wbv"
 test ! -e "$integration_disabled_home/.config/opencode/skills/work-beads/SKILL.md"
 test ! -e "$integration_disabled_home/.config/opencode/skills/beads-hub/SKILL.md"

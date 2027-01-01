@@ -64,7 +64,7 @@ For a native stack, synchronization is stack-specific:
    invoke it again.
    5. Before correlation, require every relevant result locally reachable from
    the recorded checkout after the successful sync (or confirmed prior sync).
-   The router then invokes the existing `close-bead <item> --commit <full-PR-
+   The router then invokes the existing `mutate-bead close <item> --commit <full-PR-
    result-SHA> <stack-target>` interface only for outstanding, verified
    concrete associations. That helper checks local ancestry and does not fetch.
    A result or correlation failure leaves prior successes intact, reports

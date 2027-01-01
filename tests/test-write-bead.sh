@@ -189,7 +189,6 @@ printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/decomposition-rule
 echo 'architect publication contract and managed decomposition manifest: PASS'
 python3 "$source_dir/tests/test-write-bead-helper.py"
 python3 "$source_dir/tests/test-mutate-bead.py"
-python3 "$source_dir/tests/test-close-bead.py"
 
 test ! -e "$source_dir/dot_config/opencode/commands/materialize-epic.md.tmpl"
 grep -Fq '.config/opencode/commands/materialize-epic.md' "$source_dir/.chezmoiremove.tmpl"
@@ -200,7 +199,6 @@ for fixture in work external-opencode-beads; do
   printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
   printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
   printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
-  printf '%s\n' "$managed" | grep -Fxq '.local/bin/close-bead'
 done
 
 managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fixtures/personal.toml" --cache "$cache" --exclude externals --include files)
@@ -208,7 +206,6 @@ managed=$(chezmoi managed --source "$source_dir" --config "$source_dir/tests/fix
 ! printf '%s\n' "$managed" | grep -Fxq '.config/opencode/skills/read-bead/SKILL.md'
 ! printf '%s\n' "$managed" | grep -Fxq '.local/bin/read-bead'
 ! printf '%s\n' "$managed" | grep -Fxq '.local/bin/mutate-bead'
-! printf '%s\n' "$managed" | grep -Fxq '.local/bin/close-bead'
 
 remove_list=$(chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixtures/external-opencode-beads.toml" <"$source_dir/.chezmoiremove.tmpl")
 printf '%s\n' "$remove_list" | grep -Fxq '.config/opencode/commands/materialize-epic.md'
