@@ -166,7 +166,7 @@ Before every new Architect launch, including after compaction, recover the lane 
 
 ## Bead Mutations
 
-For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: `mutate-bead <operation> <exact-id> [options]`. See `mutate-bead --help` for options. This rule overrides direct `wbd` invocations in Hub guidance; the helper handles JSON internally. Require exit zero and the exact text `Confirmed <operation> <id>` for the requested operation and target. Otherwise the write may already have taken effect. Stop and report; do not retry, reroute or fall back to `wbd`. For correlated delivery closure use `delivery-closeout-router` and its own result, not a second close.
+For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: `mutate-bead <operation> <exact-id> [options]`. See `mutate-bead --help` for options. This rule overrides direct `wbd` invocations in Hub guidance; the helper handles JSON internally. Claim, unclaim, update, reopen and direct close require exit zero and the exact sole stdout line `Confirmed <operation> <id>` for the requested operation and target. Correlated delivery closure uses `mutate-bead close <id> --pr <URL>` or `mutate-bead close <id> --commit <SHA> <branch>` through `delivery-closeout-router`; require exit zero and its mode-specific closeout-complete result. Otherwise the write may already have taken effect: stop and report, do not retry or fall back, and never close a second time.
 
 ## Bead Claim Invariant
 
