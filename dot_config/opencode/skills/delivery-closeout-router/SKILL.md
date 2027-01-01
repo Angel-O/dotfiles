@@ -77,7 +77,7 @@ individually verified concrete association, passing that item's own full PR
 result SHA and the stack target branch:
 
 ```sh
-skills/beads-hub-closeout/closeout.sh <private-work-item-id> --commit <full-PR-result-SHA> <stack-target>
+close-bead <private-work-item-id> --commit <full-PR-result-SHA> <stack-target>
 ```
 
 This is a merged delivery for later phases. Reuse confirmed successful
@@ -93,7 +93,7 @@ eligibility and consent checks after all required operations succeed.
 ```mermaid
 flowchart TD
   R["Accepted delivery"] --> M{"Local integration commit or merged PR?"}
-  M -->|local commit| L["beads-hub-closeout --commit exact SHA and recorded branch"]
+  M -->|local commit| L["close-bead --commit exact SHA and recorded branch"]
   M -->|merged PR| V["Verify PR state and actual base"]
   V -->|merged| N{"Verified native stack?"}
   N -->|yes| NS["Verify ordered stack, target, results, and associations"]
@@ -138,12 +138,12 @@ route automatically without a routine mode question.
 
 ## Bead operations
 
-For a single concrete Bead, use the existing `beads-hub-closeout` operation.
+For a single concrete Bead, use `close-bead` with the existing correlated backend.
 For a successfully accepted child commit accumulated on the recorded integration
 branch, run its commit variant from the repository checkout on that branch:
 
 ```sh
-skills/beads-hub-closeout/closeout.sh <private-work-item-id> --commit <full-integration-sha> <recorded-reference-branch>
+close-bead <private-work-item-id> --commit <full-integration-sha> <recorded-reference-branch>
 ```
 
 The script verifies that exact commit is available on the named branch before
@@ -155,7 +155,7 @@ For merge-bound work, use the PR variant with exactly the private item ID and
 full PR URL:
 
 ```sh
-skills/beads-hub-closeout/closeout.sh <private-work-item-id> <full-pr-url>
+close-bead <private-work-item-id> <full-pr-url>
 ```
 
 It owns Bead verification, merge correlation, and closure; do not add reference

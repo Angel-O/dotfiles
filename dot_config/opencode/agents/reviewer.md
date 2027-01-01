@@ -93,6 +93,12 @@ permissions:
     resource: "*/mutate-bead *"
     effect: deny
   - action: shell
+    resource: "close-bead *"
+    effect: deny
+  - action: shell
+    resource: "*/close-bead *"
+    effect: deny
+  - action: shell
     resource: "*/wbd claim *"
     effect: deny
   - action: shell

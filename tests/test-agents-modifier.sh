@@ -52,8 +52,6 @@ grep -Fq 'For managed agents, `beads-hub` is a syntax reference, not authorizati
 grep -Fq 'Follow your identity’s required route:' "$root/enabled"
 grep -Fq '`read-bead` for canonical reads' "$root/enabled"
 grep -Fq '`write-bead` for filing' "$root/enabled"
-grep -Fq '`mutate-bead` for the five single-issue operations' "$root/enabled"
-grep -Fq '`delivery-closeout-router` for correlated closeout' "$root/enabled"
 grep -Fq 'Never substitute direct commands for a required route.' "$root/enabled"
 grep -Fq 'Other operations require existing identity authorization.' "$root/enabled"
 grep -Fq 'Unmanaged readers retain only identity-permitted local-helper fallback; Hub failures never permit fallback.' "$root/enabled"

@@ -96,6 +96,15 @@ for path in agents.glob("*.md*"):
     ]
     allowed = matches[-1] == "allow" if matches else False
     assert allowed == (path.name == "orchestrator.md.tmpl"), (path.name, matches)
+    for command in ("close-bead sample-1 --reason done", "/usr/local/bin/close-bead sample-1 --reason done"):
+        matches = [
+            effect
+            for action, resource, effect in rules
+            if fnmatch.fnmatchcase("shell", action)
+            and fnmatch.fnmatchcase(command, resource)
+        ]
+        allowed = matches[-1] == "allow" if matches else False
+        assert allowed == (path.name == "orchestrator.md.tmpl"), (path.name, command, matches)
 PY
 
 python3 - "$source_dir/dot_config/opencode/agents/architect.md.tmpl" <<'PY'
