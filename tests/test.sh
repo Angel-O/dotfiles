@@ -594,7 +594,6 @@ contracts = {
         ("skill", "write-adr", "deny"),
         ("skill", "terminal-mermaid", "deny"),
         ("skill", "write-bead", "deny"),
-        ("skill", "write-docs", "deny"),
         ("subagent", "scope-complexity-reviewer", "allow"),
         ("subagent", "code-style-reviewer", "allow"),
         ("shell", '"write-bead *"', "deny"),
