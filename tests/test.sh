@@ -547,6 +547,7 @@ contracts = {
         ("grep", '"*"', "allow"),
         ("webfetch", '"*"', "allow"),
         ("skill", '"*"', "allow"),
+        ("read_session", '"*"', "allow"),
         ("skill", "write-adr", "deny"),
         ("skill", "write-bead", "deny"),
         ("shell", '"write-bead *"', "deny"),

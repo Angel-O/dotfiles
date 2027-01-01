@@ -26,6 +26,9 @@ permissions:
   - action: skill
     resource: "*"
     effect: allow
+  - action: read_session
+    resource: "*"
+    effect: allow
   - action: skill
     resource: write-adr
     effect: deny
