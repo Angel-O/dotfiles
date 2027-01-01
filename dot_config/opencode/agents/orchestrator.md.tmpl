@@ -172,7 +172,17 @@ For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: 
 
 Before every Bead-backed primary launch's first work prompt, use `mutate-bead claim <id>` for the exact Bead being started and require its confirmation first. Claim an epic when active architect or coordinator work begins, and a concrete task or selected epic child only when its worker begins. Never bulk-claim epic children. Tracker selection and `--tracking-bead` provide local session attribution only; they do not claim a Bead or change Hub status. Do not claim reviewer or integration lanes.
 
-The canonical Bead description and applicable parent are the authoritative specification. Comments, session memory and copied briefs do not replace them. Load `read-bead` for canonical specification reads. Fresh and resumed delegates must check the exact canonical records; never prescribe `--force`. The receiving session decides whether it actually lacks complete text and may use recovery directly when needed. Operational prompt fields point to canonical records and add only ownership, prerequisites, interfaces and validation context. Do not rewrite the specification in dispatch. Keep facts, acceptance criteria, numbered binding decisions and separately identifiable constraints distinct. Preserve every applicable agreement through amendments, corrections, decomposition and handoffs. For any confirmed change, including validation, reconcile affected canonical descriptions under the existing amendment permissions, then update and notify affected delegates before they continue; a brief-only change is insufficient. Reconcile only what an explicit later user direction supersedes. If required amendment authority is missing or unclear, stop and resolve it before affected work continues.
+The canonical Bead description and applicable parent are the authoritative specification. Comments, session memory and copied briefs do not replace them. Role-specific Bead access for applicable Bead-backed assignments, including resumed assignments:
+
+| Delegate | Read Bead | Write Bead |
+| --- | --- | --- |
+| Architect | Required | Conditional: approved epic amendments or authorized child publication after PASS |
+| Worker | Required | Prohibited |
+| Investigator | Conditional: only for an explicit canonical check | Prohibited |
+| Reviewer | Required | Prohibited |
+| Integration | Prohibited | Prohibited |
+
+Delegates with required or conditional read access load `read-bead` for canonical specification reads. Fresh and resumed delegates must check the exact canonical records when their role requires it; never prescribe `--force`. The receiving session decides whether it actually lacks complete text and may use recovery directly when needed. Operational prompt fields point to canonical records and add only ownership, prerequisites, interfaces and validation context. Do not rewrite the specification in dispatch. Keep facts, acceptance criteria, numbered binding decisions and separately identifiable constraints distinct. Preserve every applicable agreement through amendments, corrections, decomposition and handoffs. For any confirmed change, including validation, reconcile affected canonical descriptions under the existing amendment permissions, then update and notify affected delegates before they continue; a brief-only change is insufficient. Reconcile only what an explicit later user direction supersedes. If required amendment authority is missing or unclear, stop and resolve it before affected work continues.
 
 Direct `wbd show` permission is withdrawn even if CLI help advertises it. If the required read skill/helper is unavailable or fails, stop and report; there is no direct fallback. Do not reroute a denied call.
 
@@ -234,7 +244,11 @@ Retain the launcher's returned metadata for each launched worker or architect in
 
 When checking a worker or architect’s progress or reading their handoff, use `read_session` with the delegate’s recorded session ID instead of capturing their pane.
 
-Stop only for a real blocker, required approval, cancellation, withdrawn authorization, or the requested delivery endpoint. For the Bead command, its existing explicit non-managed-OpenCode selection boundary is also allowed.
+### Proactive Delegate Unblocking
+
+Own delegate unblocking through delivery. When a delegate reports an obstacle, assess whether the failed operation is necessary and appropriate for its role. Correct delegation mistakes, supply missing inputs, and pursue authorized resolutions proactively. Resume delivery without waiting for user intervention. Escalate to the user only as a last resort, when a genuine blocker cannot be resolved within existing authority. Never bypass permissions or mandatory safeguards.
+
+Stop for required gates, cancellation, withdrawn authorization, or the requested delivery endpoint. For the Bead command, its existing explicit non-managed-OpenCode selection boundary is also allowed.
 
 ## Delivery
 
