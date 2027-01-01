@@ -15,7 +15,7 @@ UNCHANGED = (
     "Unchanged — reuse only if the full specification is still in context; "
     "after compaction or context loss, rerun with --force.\n"
 )
-USAGE = "usage: read-bead <id> [--metadata] [--force] [--expand-dependencies] [--page N --version TOKEN]"
+USAGE = "usage: read-bead <id> [--metadata] [--force] [--expand-dependencies] [--page N [--version TOKEN]]"
 BYTE_LIMIT = 24000
 LINE_LIMIT = 500
 
@@ -151,6 +151,34 @@ def continuation_command(record_id, metadata, expanded, page, version):
     return "read-bead " + " ".join([record_id, *flags, "--page", str(page), "--version", version])
 
 
+def verified_prior_success(state, session, record_id):
+    progress = state.get("progress") if isinstance(state, dict) else None
+    keys = {
+        "session", "id", "kind", "metadata", "expanded", "description",
+        "stream", "page", "pages", "completed_page", "prior_sha256",
+    }
+    if (not isinstance(progress, dict) or set(progress) != keys
+            or progress.get("session") != session or progress.get("id") != record_id
+            or progress.get("kind") != "unchanged" or progress.get("metadata") is not True
+            or type(progress.get("expanded")) is not bool
+            or type(progress.get("page")) is not int
+            or type(progress.get("completed_page")) is not int
+            or progress["page"] != progress["completed_page"] + 1
+            or progress["completed_page"] < 1
+            or type(progress.get("pages")) is not int or progress["pages"] < progress["page"]):
+        return None
+    prior = progress.get("prior_sha256")
+    if (not isinstance(prior, str) or len(prior) != 64
+            or any(character not in "0123456789abcdef" for character in prior)
+            or progress.get("description") != prior):
+        return None
+    stream_hash = progress.get("stream")
+    if (not isinstance(stream_hash, str) or len(stream_hash) != 64
+            or any(character not in "0123456789abcdef" for character in stream_hash)):
+        return None
+    return prior
+
+
 def main():
     args = sys.argv[1:]
     if args in (["--help"], ["-h"]):
@@ -183,12 +211,15 @@ def main():
         else:
             print(USAGE, file=sys.stderr)
             return 2
+
     continuation = page is not None or version is not None
-    if (expanded and not metadata) or continuation != (page is not None and version is not None) or (continuation and (force or page < 2)):
+    short_continuation = page is not None and version is None
+    if (expanded and not metadata) or (version is not None and page is None) or (continuation and (force or page < 2)):
         print(USAGE, file=sys.stderr)
         return 2
+
     token = None
-    if continuation:
+    if version is not None:
         try:
             token = decode_version(version)
             if token["id"] != record_id or token["metadata"] != metadata or token["expanded"] != expanded or token["pages"] < page or token["page"] != page:
@@ -196,6 +227,63 @@ def main():
         except (ValueError, KeyError, TypeError):
             print("read-bead: invalid continuation; restart the initial invocation", file=sys.stderr)
             return 1
+
+    session, receipt = state_path(record_id)
+    try:
+        state = load_state(receipt)
+    except OSError as error:
+        print(f"read-bead: delivery/continuation failure: {error}", file=sys.stderr)
+        return 1
+
+    progress = state.get("progress") if isinstance(state, dict) else None
+    active_progress = progress if isinstance(progress, dict) else None
+    chain_valid = False
+    if short_continuation:
+        expected = {
+            "session": session, "id": record_id, "metadata": metadata,
+            "expanded": expanded, "page": page,
+        }
+        progress_keys = {
+            "session", "id", "kind", "metadata", "expanded", "description",
+            "stream", "page", "pages", "completed_page", "prior_sha256",
+        }
+        valid_hash = lambda value: (
+            isinstance(value, str) and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value)
+        )
+        prior_hash = active_progress.get("prior_sha256") if active_progress else None
+        if (active_progress is None or set(active_progress) != progress_keys
+                or any(active_progress.get(key) != value for key, value in expected.items())
+                or active_progress.get("kind") not in {"full", "changed", "unchanged"}
+                or not valid_hash(active_progress.get("description"))
+                or not valid_hash(active_progress.get("stream"))
+                or type(active_progress.get("page")) is not int or active_progress["page"] < 2
+                or type(active_progress.get("completed_page")) is not int
+                or active_progress["completed_page"] != active_progress["page"] - 1
+                or type(active_progress.get("pages")) is not int
+                or active_progress["pages"] < active_progress["page"]
+                or (prior_hash is not None and not valid_hash(prior_hash))):
+            print("read-bead: no matching saved progress; restart the initial invocation", file=sys.stderr)
+            return 1
+        chain_valid = True
+    elif continuation:
+        legacy_expected = digest(f"{session}\0{record_id}\0{version}\0{page}") if session else None
+        chain_valid = bool(
+            session and (
+                state == {"progress": legacy_expected}
+                or (active_progress is not None
+                    and active_progress.get("session") == session
+                    and active_progress.get("id") == record_id
+                    and active_progress.get("metadata") == metadata
+                    and active_progress.get("expanded") == expanded
+                    and active_progress.get("page") == page
+                    and active_progress.get("completed_page") == page - 1
+                    and active_progress.get("kind") == token["kind"]
+                    and active_progress.get("description") == token["description"]
+                    and active_progress.get("stream") == token["stream"]
+                    and active_progress.get("pages") == token["pages"])
+            )
+        )
 
     command = ["wbd", "show", record_id, "--json"]
     if expanded:
@@ -224,19 +312,16 @@ def main():
         return 1
 
     description_hash = digest(description)
-    session, receipt = state_path(record_id)
+    prior_success_hash = verified_prior_success(state, session, record_id)
     try:
-        state = load_state(receipt)
-        chain_valid = False
         if continuation:
-            kind = token["kind"]
+            kind = token["kind"] if token is not None else active_progress["kind"]
             deliver = kind != "unchanged"
             stream = (("Description changed since the prior read.\n" if kind == "changed" else "") + description) if deliver else UNCHANGED
         else:
-            saved = state.get("sha256") if state and set(state) == {"sha256"} else None
+            saved = state.get("sha256") if state and set(state) == {"sha256"} else prior_success_hash
             valid_digest = (
-                isinstance(saved, str)
-                and len(saved) == 64
+                isinstance(saved, str) and len(saved) == 64
                 and all(character in "0123456789abcdef" for character in saved)
             )
             changed = valid_digest and saved != description_hash
@@ -247,47 +332,86 @@ def main():
             projection = {name: value for name, value in record.items() if name != "description"}
             stream = "Metadata (JSON):\n" + json.dumps(projection, ensure_ascii=False, sort_keys=True) + "\n\n" + stream
         pages = chunks(stream)
-        if continuation:
+        if short_continuation:
+            if (active_progress["kind"] != kind
+                    or active_progress["description"] != description_hash
+                    or active_progress["stream"] != digest(stream)
+                    or active_progress["pages"] != len(pages)
+                    or active_progress["page"] != page
+                    or page > len(pages)):
+                raise ValueError("live Bead changed; restart the initial invocation")
+        elif version is not None:
             if version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), page) != version or page > len(pages):
                 raise ValueError("live Bead changed; restart the initial invocation")
-            if session and kind != "unchanged":
-                expected = digest(f"{session}\0{record_id}\0{version}\0{page}")
-                chain_valid = state == {"progress": expected}
-        elif len(pages) > 1:
-            version = version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), 2)
-
         if not continuation and deliver:
             clear_state(receipt)
-        if len(pages) == 1:
+        if not continuation and len(pages) == 1:
             sys.stdout.write(stream)
             sys.stdout.flush()
             if deliver:
                 save_state(receipt, {"sha256": description_hash})
+            elif active_progress is not None and prior_success_hash is not None:
+                if not save_state(receipt, {"sha256": prior_success_hash}):
+                    clear_state(receipt)
             return 0
 
         index = page - 1 if continuation else 0
         body = pages[index]
         print(f"Page {index + 1}/{len(pages)}; bytes={len(body.encode('utf-8'))}")
         sys.stdout.write(body + "\n")
-        next_page = index + 2
-        next_version = None
-        if index + 1 == len(pages):
-            print("Complete")
-        else:
-            next_version = version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), next_page)
-            print("Continue with: " + continuation_command(record_id, metadata, expanded, next_page, next_version))
         sys.stdout.flush()
-        if deliver and session:
-            if not continuation:
-                chain_valid = True
-            if chain_valid:
-                if index + 1 < len(pages):
-                    chain_valid = save_state(
-                        receipt,
-                        {"progress": digest(f"{session}\0{record_id}\0{next_version}\0{next_page}")},
-                    )
+
+        next_page = index + 2
+        has_next = index + 1 < len(pages)
+        next_version = None
+        saved_progress = False
+        if has_next:
+            next_version = version_for(kind, record_id, metadata, expanded, description_hash, stream, len(pages), next_page)
+            if session and (not continuation or chain_valid):
+                prior_success = (
+                    state.get("sha256") if state and set(state) == {"sha256"}
+                    else prior_success_hash
+                ) if kind == "unchanged" and metadata else None
+                saved_progress = save_state(receipt, {
+                    "progress": {
+                        "session": session, "id": record_id, "kind": kind,
+                        "metadata": metadata, "expanded": expanded,
+                        "description": description_hash, "stream": digest(stream),
+                        "page": next_page, "pages": len(pages),
+                        "completed_page": index + 1, "prior_sha256": prior_success,
+                    }
+                })
+            if continuation and chain_valid and not saved_progress:
+                if kind == "unchanged" and metadata and prior_success_hash is not None:
+                    if not save_state(receipt, {"sha256": prior_success_hash}):
+                        clear_state(receipt)
                 else:
-                    save_state(receipt, {"sha256": description_hash})
+                    clear_state(receipt)
+            elif not continuation and not saved_progress and session and active_progress is not None:
+                if kind == "unchanged" and metadata and prior_success_hash is not None:
+                    if not save_state(receipt, {"sha256": prior_success_hash}):
+                        clear_state(receipt)
+                else:
+                    clear_state(receipt)
+            if saved_progress:
+                flags = (["--metadata"] if metadata else []) + (["--expand-dependencies"] if expanded else [])
+                continuation_text = "read-bead " + " ".join([record_id, *flags, "--page", str(next_page)])
+            else:
+                continuation_text = continuation_command(record_id, metadata, expanded, next_page, next_version)
+            print("Continue with: " + continuation_text)
+            sys.stdout.flush()
+        else:
+            print("Complete")
+            sys.stdout.flush()
+            if session and chain_valid:
+                if kind == "unchanged" and metadata:
+                    if prior_success_hash is not None:
+                        if not save_state(receipt, {"sha256": prior_success_hash}):
+                            clear_state(receipt)
+                    else:
+                        clear_state(receipt)
+                elif deliver and not save_state(receipt, {"sha256": description_hash}):
+                    clear_state(receipt)
         return 0
     except (OSError, UnicodeError, ValueError) as error:
         print(f"read-bead: delivery/continuation failure: {error}", file=sys.stderr)
