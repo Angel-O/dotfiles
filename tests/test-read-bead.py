@@ -264,13 +264,15 @@ with tempfile.TemporaryDirectory() as temporary:
         next_command = re.fullmatch(r"\nContinue with: (read-bead .+)\n", framing)
         assert next_command, framing[:100]
         command_text = next_command.group(1)
+        assert "--version" not in command_text
+        assert re.fullmatch(r"read-bead example(?: --metadata)?(?: --expand-dependencies)? --page [2-9][0-9]*", command_text)
         args = command_text.split()[2:]
         result = invoke(*args)
     assert "".join(pieces) == "Description changed since the prior read.\n" + record["description"]
     assert invoke().stdout.startswith("Unchanged")
 
     # Hidden description drift while paging unchanged metadata must reject before body output.
-    def finish_paged(result, env=None):
+    def finish_paged(result, env=None, expected_flags=None):
         bodies = []
         while True:
             match = re.match(r"Page (\d+)/(\d+); bytes=(\d+)\n", result.stdout)
@@ -283,7 +285,11 @@ with tempfile.TemporaryDirectory() as temporary:
                 return "".join(bodies)
             next_command = re.fullmatch(r"\nContinue with: (read-bead .+)\n", framing)
             assert next_command
-            result = invoke(*next_command.group(1).split()[2:], env=env)
+            command_text = next_command.group(1)
+            if expected_flags is not None:
+                assert "--version" not in command_text
+                assert all(flag in command_text for flag in expected_flags)
+            result = invoke(*command_text.split()[2:], env=env)
 
     def closed_pipe(*flags):
         read_fd, write_fd = os.pipe()
@@ -324,12 +330,27 @@ with tempfile.TemporaryDirectory() as temporary:
         page = invoke(*command_args)
     assert invoke().stdout.startswith("Page 1/")
 
-    # The incident-sized multiline baseline reassembles byte-for-byte.
-    record["description"] = ("l" * 568 + "\n") * 103 + "z" * 613
-    assert len(record["description"].encode("utf-8")) == 59220
+    # The incident-sized managed pages reassemble byte-for-byte without token copying.
+    record["description"] = "baseline before incident shape\n"
     record_file.write_text(json.dumps(record))
-    incident_stream = finish_paged(invoke("--force"))
-    assert incident_stream.endswith(record["description"])
+    assert invoke("--force").stdout == record["description"]
+    first_incident_description = ("l" * 41 + "\n") * 498 + "l" * 230 + "\n"
+    record["description"] = first_incident_description + "\n" + "z" * 15601
+    record_file.write_text(json.dumps(record))
+    incident_first = invoke("--force")
+    first_match = re.match(r"Page 1/(\d+); bytes=(\d+)\n", incident_first.stdout)
+    assert first_match and int(first_match.group(2)) == 21189, repr(incident_first.stdout[:100])
+    first_body = incident_first.stdout[first_match.end():].encode("utf-8")[:21189].decode("utf-8")
+    assert first_body.endswith("\n") and first_body.count("\n") == 500
+    incident_command = re.search(r"Continue with: (read-bead .+)\n", incident_first.stdout).group(1)
+    assert "--page 2" in incident_command and "--version" not in incident_command
+    incident_second = invoke(*incident_command.split()[2:])
+    second_match = re.match(r"Page 2/(\d+); bytes=(\d+)\n", incident_second.stdout)
+    assert second_match and int(second_match.group(2)) == 15602
+    second_body = incident_second.stdout[second_match.end():].encode("utf-8")[:15602].decode("utf-8")
+    assert incident_second.stdout.endswith("\nComplete\n")
+    incident_stream = first_body + second_body
+    assert incident_stream == "Description changed since the prior read.\n" + record["description"]
 
     # A metadata-only overflow on unchanged text preserves the existing description receipt.
     record["description"] = "m" * 60000
@@ -340,8 +361,116 @@ with tempfile.TemporaryDirectory() as temporary:
     record["title"] = "".join(["field"] * 9000)
     record_file.write_text(json.dumps(record))
     unchanged_page = invoke("--metadata")
-    assert finish_paged(unchanged_page).startswith("Metadata (JSON):\n")
+    metadata_stream = finish_paged(unchanged_page, expected_flags=("--metadata",))
+    expected_metadata_stream = (
+        "Metadata (JSON):\n"
+        + json.dumps({key: value for key, value in record.items() if key != "description"}, ensure_ascii=False, sort_keys=True)
+        + "\n\nUnchanged — reuse only if the full specification is still in context; after compaction or context loss, rerun with --force.\n"
+    )
+    assert metadata_stream == expected_metadata_stream
     assert receipts[0].read_bytes() == receipt_before
+
+    # A plain unchanged read retires oversized metadata progress but keeps success.
+    pending_metadata = invoke("--metadata")
+    pending_command = re.search(r"Continue with: (read-bead .+)\n", pending_metadata.stdout).group(1)
+    assert "--metadata" in pending_command and "--version" not in pending_command
+    assert invoke().stdout.startswith("Unchanged")
+    assert json.loads(receipts[0].read_text()) == {"sha256": hashlib.sha256(record["description"].encode()).hexdigest()}
+    before_retired = len(calls.read_text().splitlines())
+    retired = subprocess.run(
+        [sys.executable, str(HELPER), *pending_command.split()[1:]],
+        env=base_env, capture_output=True, text=True,
+    )
+    assert retired.returncode != 0 and not retired.stdout
+    assert len(calls.read_text().splitlines()) == before_retired
+
+    # Fresh description-only reuse survives title drift; the old projection continuation does not.
+    metadata_pending = invoke("--metadata")
+    title_bound_command = re.search(r"Continue with: (read-bead .+)\n", metadata_pending.stdout).group(1)
+    record["title"] = "updated title only"
+    record_file.write_text(json.dumps(record))
+    title_drift = invoke(*title_bound_command.split()[2:])
+    assert title_drift.returncode != 0 and not title_drift.stdout and "restart" in title_drift.stderr
+    assert invoke().stdout.startswith("Unchanged")
+    assert json.loads(receipts[0].read_text()) == {"sha256": hashlib.sha256(record["description"].encode()).hexdigest()}
+    record["title"] = "".join(["field"] * 9000)
+    record_file.write_text(json.dumps(record))
+
+    # A well-formed but mismatched retained digest cannot become success at completion.
+    mismatched_prior = invoke("--metadata")
+    mismatched_command = re.search(r"Continue with: (read-bead .+)\n", mismatched_prior.stdout).group(1)
+    mismatched_state = json.loads(receipts[0].read_text())
+    mismatched_state["progress"]["prior_sha256"] = "0" * 64
+    receipts[0].write_text(json.dumps(mismatched_state))
+    receipts[0].chmod(0o600)
+    completed_without_prior = invoke(*mismatched_command.split()[2:])
+    assert completed_without_prior.returncode == 0 and completed_without_prior.stdout.endswith("\nComplete\n")
+    assert not receipts[0].exists()
+    assert finish_paged(invoke()) == record["description"]
+
+    # Metadata progress from another session cannot confer description reuse.
+    foreign_source = invoke("--metadata")
+    foreign_progress = json.loads(receipts[0].read_text())["progress"]
+    finish_paged(foreign_source)
+    foreign_session = {**base_env, "OPENCODE_SESSION_ID": "foreign-session"}
+    finish_paged(invoke("--force", env=foreign_session), env=foreign_session)
+    foreign_receipt = root / "state/opencode/bead-reads" / hashlib.sha256(b"foreign-session").hexdigest() / (hashlib.sha256(b"example").hexdigest() + ".json")
+    foreign_receipt.unlink()
+    foreign_receipt.write_text(json.dumps({"progress": foreign_progress}))
+    foreign_receipt.chmod(0o600)
+    foreign_stream = finish_paged(invoke("--metadata", env=foreign_session), env=foreign_session)
+    expected_foreign = (
+        "Metadata (JSON):\n"
+        + json.dumps({key: value for key, value in record.items() if key != "description"}, ensure_ascii=False, sort_keys=True)
+        + "\n\n" + record["description"]
+    )
+    assert foreign_stream == expected_foreign
+
+    # A prior digest stored under a different record key is not trusted.
+    other_id = "other-record"
+    other_receipt = root / "state/opencode/bead-reads" / hashlib.sha256(b"fixture-session").hexdigest() / (hashlib.sha256(other_id.encode()).hexdigest() + ".json")
+    other_receipt.write_text(json.dumps({"progress": foreign_progress}))
+    other_receipt.chmod(0o600)
+    record["id"] = other_id
+    record_file.write_text(json.dumps(record))
+    other_result = subprocess.run([sys.executable, str(HELPER), other_id, "--metadata"], env=base_env, capture_output=True, text=True)
+    other_bodies = []
+    while True:
+        other_match = re.match(r"Page (\d+)/(\d+); bytes=(\d+)\n", other_result.stdout)
+        assert other_match, (other_result.stdout[:100], other_result.stderr)
+        amount = int(other_match.group(3))
+        encoded = other_result.stdout[other_match.end():].encode("utf-8")
+        other_bodies.append(encoded[:amount].decode("utf-8"))
+        tail = encoded[amount:].decode("utf-8")
+        if tail == "\nComplete\n":
+            break
+        issued = re.fullmatch(r"\nContinue with: (read-bead .+)\n", tail)
+        assert issued
+        other_result = subprocess.run(
+            [sys.executable, str(HELPER), *issued.group(1).split()[1:]],
+            env=base_env, capture_output=True, text=True,
+        )
+    expected_other = (
+        "Metadata (JSON):\n"
+        + json.dumps({key: value for key, value in record.items() if key != "description"}, ensure_ascii=False, sort_keys=True)
+        + "\n\n" + record["description"]
+    )
+    record["id"] = "example"
+    record_file.write_text(json.dumps(record))
+    assert "".join(other_bodies) == expected_other
+
+    # An inconsistent retained digest cannot suppress a fresh description delivery.
+    inconsistent_progress = dict(foreign_progress)
+    inconsistent_progress["prior_sha256"] = "0" * 64
+    receipts[0].write_text(json.dumps({"progress": inconsistent_progress}))
+    receipts[0].chmod(0o600)
+    inconsistent_stream = finish_paged(invoke("--metadata"))
+    expected_inconsistent = (
+        "Metadata (JSON):\n"
+        + json.dumps({key: value for key, value in record.items() if key != "description"}, ensure_ascii=False, sort_keys=True)
+        + "\n\n" + record["description"]
+    )
+    assert inconsistent_stream == expected_inconsistent
 
     # Projection drift and hidden description drift reject before page body.
     unchanged_page = invoke("--metadata")
@@ -353,6 +482,17 @@ with tempfile.TemporaryDirectory() as temporary:
         env=base_env, capture_output=True, text=True,
     )
     assert changed_mode.returncode != 0 and not changed_mode.stdout
+    assert len(calls.read_text().splitlines()) == calls_before_mode_change
+    wrong_session = subprocess.run(
+        [sys.executable, str(HELPER), "example", *continuation_args],
+        env={**base_env, "OPENCODE_SESSION_ID": "wrong-session"}, capture_output=True, text=True,
+    )
+    wrong_record = subprocess.run(
+        [sys.executable, str(HELPER), "other-record", *continuation_args],
+        env=base_env, capture_output=True, text=True,
+    )
+    assert wrong_session.returncode != 0 and not wrong_session.stdout
+    assert wrong_record.returncode != 0 and not wrong_record.stdout
     assert len(calls.read_text().splitlines()) == calls_before_mode_change
     command = continuation_args
     record["title"] = "".join(["other"] * 9000)
@@ -384,7 +524,7 @@ with tempfile.TemporaryDirectory() as temporary:
     before_expanded = len(calls.read_text().splitlines())
     expanded = invoke("--metadata", "--expand-dependencies", "--force")
     assert "--expand-dependencies" in re.search(r"Continue with: (read-bead .+)\n", expanded.stdout).group(1)
-    expanded_stream = finish_paged(expanded)
+    expanded_stream = finish_paged(expanded, expected_flags=("--metadata", "--expand-dependencies"))
     projection = {key: value for key, value in record.items() if key != "description"}
     expected_expanded = (
         "Metadata (JSON):\n"
@@ -397,14 +537,52 @@ with tempfile.TemporaryDirectory() as temporary:
     expanded_calls = [json.loads(line) for line in calls.read_text().splitlines()[before_expanded:]]
     assert expanded_calls and all(call == ["show", "example", "--json", "--expand-dependencies"] for call in expanded_calls)
 
-    # Replaying a consumed continuation cannot emit its body or advance success.
+    # Replaying a consumed short continuation is rejected before lookup.
     record["description"] = "r" * 60000
     record_file.write_text(json.dumps(record))
     first_page = invoke("--force")
     replay = re.search(r"Continue with: (read-bead .+)\n", first_page.stdout).group(1)
     second = invoke(*replay.split()[2:])
-    replayed = invoke(*replay.split()[2:])
-    assert replayed.returncode == 0 and replayed.stdout.startswith("Page 2/")
+    calls_before_replay = len(calls.read_text().splitlines())
+    replayed = subprocess.run(
+        [sys.executable, str(HELPER), *replay.split()[1:]],
+        env=base_env, capture_output=True, text=True,
+    )
+    assert second.returncode == 0 and second.stdout.startswith("Page 2/")
+    assert replayed.returncode != 0 and not replayed.stdout and "restart" in replayed.stderr
+    assert len(calls.read_text().splitlines()) == calls_before_replay
+    assert invoke().stdout.startswith("Page 1/")
+
+    # Editing only the expected page cannot skip an undelivered page.
+    record["description"] = "s" * 60000
+    record_file.write_text(json.dumps(record))
+    skip_start = invoke("--force")
+    skip_command = re.search(r"Continue with: (read-bead .+)\n", skip_start.stdout).group(1)
+    active_state = json.loads(receipts[0].read_text())
+    progress = active_state["progress"]
+    assert progress["page"] == 2 and progress["pages"] >= 3
+    progress["page"] = 3
+    receipts[0].write_text(json.dumps(active_state))
+    calls_before_skip = len(calls.read_text().splitlines())
+    skipped = subprocess.run(
+        [sys.executable, str(HELPER), "example", "--page", "3"],
+        env=base_env, capture_output=True, text=True,
+    )
+    assert skipped.returncode != 0 and not skipped.stdout and "restart" in skipped.stderr
+    assert len(calls.read_text().splitlines()) == calls_before_skip
+    assert invoke("--force").stdout.startswith("Page 1/")
+
+    # Lost progress rejects a short command with actionable restart guidance.
+    lost = invoke("--force")
+    lost_command = re.search(r"Continue with: (read-bead .+)\n", lost.stdout).group(1)
+    receipts[0].unlink()
+    before_lost = len(calls.read_text().splitlines())
+    lost_result = subprocess.run(
+        [sys.executable, str(HELPER), *lost_command.split()[1:]],
+        env=base_env, capture_output=True, text=True,
+    )
+    assert lost_result.returncode != 0 and not lost_result.stdout and "restart" in lost_result.stderr
+    assert len(calls.read_text().splitlines()) == before_lost
     assert invoke().stdout.startswith("Page 1/")
 
     # A forced delivery of the same description clears prior success before failure.
@@ -471,6 +649,75 @@ with tempfile.TemporaryDirectory() as temporary:
     assert invoke(env=failing_env).stdout.startswith("Page 1/")
     assert not list(session_dir.glob("*.json"))
 
+    # Restarting oversized unchanged metadata retires superseded page-three progress on save failure.
+    restart_state = root / "metadata-restart-failure"
+    restart_env = {**base_env, "XDG_STATE_HOME": str(restart_state)}
+    record["description"] = "r" * 60000
+    record["title"] = "baseline"
+    record_file.write_text(json.dumps(record))
+    finish_paged(invoke("--force", env=restart_env), env=restart_env)
+    record["title"] = "t" * 60000
+    record_file.write_text(json.dumps(record))
+    metadata_page1 = invoke("--metadata", env=restart_env)
+    metadata_page2 = invoke("--metadata", "--page", "2", env=restart_env)
+    page3_command = re.search(r"Continue with: (read-bead .+)\n", metadata_page2.stdout).group(1)
+    assert "--page 3" in page3_command and "--version" not in page3_command
+    failed_restart = subprocess.run(
+        [sys.executable, str(HELPER), "example", "--metadata"],
+        env={**restart_env, "PYTHONPATH": str(patch_dir)}, capture_output=True, text=True,
+    )
+    fallback_restart = re.search(r"Continue with: (read-bead .+)\n", failed_restart.stdout)
+    assert failed_restart.returncode == 0 and fallback_restart and "--version" in fallback_restart.group(1)
+    before_old_page3 = len(calls.read_text().splitlines())
+    old_page3 = subprocess.run(
+        [sys.executable, str(HELPER), *page3_command.split()[1:]],
+        env=restart_env, capture_output=True, text=True,
+    )
+    assert old_page3.returncode != 0 and not old_page3.stdout and "restart" in old_page3.stderr
+    assert len(calls.read_text().splitlines()) == before_old_page3
+
+    # Failed advancement of a consumed short page retires its stale progress.
+    progress_failure_state = root / "progress-failure-state"
+    progress_failure_env = {**base_env, "XDG_STATE_HOME": str(progress_failure_state)}
+    record["description"] = "p" * 60000
+    record_file.write_text(json.dumps(record))
+    progress_start = invoke("--force", env=progress_failure_env)
+    failed_advance = subprocess.run(
+        [sys.executable, str(HELPER), "example", "--page", "2"],
+        env={**progress_failure_env, "PYTHONPATH": str(patch_dir)}, capture_output=True, text=True,
+    )
+    fallback = re.search(r"Continue with: (read-bead .+)\n", failed_advance.stdout)
+    assert failed_advance.returncode == 0 and failed_advance.stdout.startswith("Page 2/")
+    assert fallback and "--version" in fallback.group(1)
+    before_retry = len(calls.read_text().splitlines())
+    retry_short = subprocess.run(
+        [sys.executable, str(HELPER), "example", "--page", "2"],
+        env=progress_failure_env, capture_output=True, text=True,
+    )
+    assert retry_short.returncode != 0 and not retry_short.stdout and "restart" in retry_short.stderr
+    assert len(calls.read_text().splitlines()) == before_retry
+
+    # Failed final receipt replacement also retires the consumed final short page.
+    final_failure_state = root / "final-failure-state"
+    final_failure_env = {**base_env, "XDG_STATE_HOME": str(final_failure_state)}
+    record["description"] = "w" * 30000
+    record_file.write_text(json.dumps(record))
+    final_start = invoke("--force", env=final_failure_env)
+    final_command = re.search(r"Continue with: (read-bead .+)\n", final_start.stdout).group(1)
+    final_args = final_command.split()[2:]
+    failed_receipt = subprocess.run(
+        [sys.executable, str(HELPER), "example", *final_args],
+        env={**final_failure_env, "PYTHONPATH": str(patch_dir)}, capture_output=True, text=True,
+    )
+    assert failed_receipt.returncode == 0 and failed_receipt.stdout.endswith("\nComplete\n")
+    before_final_retry = len(calls.read_text().splitlines())
+    final_retry = subprocess.run(
+        [sys.executable, str(HELPER), "example", *final_args],
+        env=final_failure_env, capture_output=True, text=True,
+    )
+    assert final_retry.returncode != 0 and not final_retry.stdout and "restart" in final_retry.stderr
+    assert len(calls.read_text().splitlines()) == before_final_retry
+
     # Existing success that cannot be inspected privately blocks forced delivery.
     unsafe_state = root / "unsafe-state"
     unsafe_session_dir = unsafe_state / "opencode/bead-reads" / session_key
@@ -481,22 +728,43 @@ with tempfile.TemporaryDirectory() as temporary:
     unsafe_receipt.write_text(json.dumps({"sha256": "0" * 64}))
     unsafe_receipt.chmod(0o644)
     unsafe_env = {**base_env, "XDG_STATE_HOME": str(unsafe_state)}
-    blocked = invoke("--force", env=unsafe_env)
+    calls_before_unsafe = len(calls.read_text().splitlines())
+    blocked = subprocess.run(
+        [sys.executable, str(HELPER), "example", "--force"],
+        env=unsafe_env, capture_output=True, text=True,
+    )
     assert blocked.returncode != 0 and not blocked.stdout
+    assert len(calls.read_text().splitlines()) == calls_before_unsafe
 
     # Stateless pages work but never produce a reusable receipt.
     no_session = {key: value for key, value in base_env.items() if key != "OPENCODE_SESSION_ID"}
     saved_state = receipts[0].read_bytes()
     stateless = invoke("--force", env=no_session)
     next_command = re.search(r"Continue with: (read-bead .+)\n", stateless.stdout).group(1)
-    while "Complete" not in (result := invoke(*next_command.split()[2:], env=no_session)).stdout:
-        next_command = re.search(r"Continue with: (read-bead .+)\n", result.stdout).group(1)
+    fallback_args = next_command.split()[2:]
+    assert "--version" in fallback_args
+    corrupted = fallback_args.copy()
+    version_index = corrupted.index("--version") + 1
+    corrupted[version_index] = corrupted[version_index][:-1] + ("A" if corrupted[version_index][-1] != "A" else "B")
+    calls_before_bad_token = len(calls.read_text().splitlines())
+    rejected = subprocess.run([sys.executable, str(HELPER), "example", *corrupted], env=no_session, capture_output=True, text=True)
+    assert rejected.returncode != 0 and not rejected.stdout
+    assert len(calls.read_text().splitlines()) == calls_before_bad_token
+    legacy_first = invoke(*fallback_args, env=no_session)
+    legacy_replay = invoke(*fallback_args, env=no_session)
+    assert legacy_first.returncode == 0 and legacy_first.stdout.startswith("Page 2/")
+    assert legacy_replay.returncode == 0 and legacy_replay.stdout.startswith("Page 2/")
+    legacy_page = legacy_replay
+    while "Complete" not in legacy_page.stdout:
+        next_command = re.search(r"Continue with: (read-bead .+)\n", legacy_page.stdout).group(1)
+        legacy_page = invoke(*next_command.split()[2:], env=no_session)
     assert receipts[0].read_bytes() == saved_state
 
     calls_before = len(calls.read_text().splitlines())
     invalid = subprocess.run([sys.executable, str(HELPER), "example", "--metadata", "--metadata"], env=base_env, capture_output=True, text=True)
     help_result = subprocess.run([sys.executable, str(HELPER), "--help"], env=base_env, capture_output=True, text=True)
     assert invalid.returncode == 2 and help_result.returncode == 0
+    assert " [--page N [--version TOKEN]]" in help_result.stdout
     assert len(calls.read_text().splitlines()) == calls_before
     record["id"] = "wrong-record"
     record_file.write_text(json.dumps(record))
