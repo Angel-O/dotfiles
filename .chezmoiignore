@@ -73,6 +73,10 @@ run_once_after_25-migrate-ghostty-config.sh
 !.config/opencode/skills
 .config/opencode/skills/grilling
 .config/opencode/skills/grilling/**
+.config/opencode/skills/domain-modeling
+.config/opencode/skills/domain-modeling/**
+.config/opencode/skills/grill-with-docs
+.config/opencode/skills/grill-with-docs/**
 {{- if or (not .modules.beads) (not $opencodeBeads) }}
 .config/opencode/skills/*
 {{- end }}
