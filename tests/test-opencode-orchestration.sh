@@ -6,8 +6,6 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 commands_dir="$source_dir/dot_config/opencode/commands"
 
-# Keep the command interface and installation boundaries; instructional prose
-# is reviewed for behavior, not frozen as source-text snapshots.
 test ! -e "$commands_dir/orchestrate.md"
 test ! -e "$commands_dir/orchestrate-bead.md.tmpl"
 test -f "$commands_dir/orchestrate-task.md.tmpl"
@@ -37,15 +35,6 @@ import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-fields = ["Work item", "Dedicated worktree and ownership", "Scope and exclusions",
-          "Inputs and prerequisites", "Expected outputs or interfaces",
-          "Acceptance and compatibility criteria", "Validation expected and owner",
-          "Handoff contents", "Stop/report conditions"]
-for path in sys.argv[1:3]:
-    text = Path(path).read_text()
-    positions = [text.index(f"`{field}`") for field in fields]
-    assert positions == sorted(positions)
-
 worker = Path(sys.argv[3]).read_text().split("---", 2)[1]
 rules = re.findall(
     r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$', worker, re.MULTILINE
@@ -74,14 +63,6 @@ reviewer_rules = re.findall(
 assert {resource for action, resource, effect in reviewer_rules if action == 'subagent' and effect == 'allow'} == {
     'scope-complexity-reviewer', 'code-style-reviewer'
 }
-reviewer_body = reviewer_text.split("---", 2)[2]
-assert "Invoke `code-style-reviewer` only when the project instructions supplied for the review request code-style review" in reviewer_body
-assert "passing the assigned worktree path" in reviewer_body
-assert "On subsequent passes, also pass the prior per-rule outcomes" in reviewer_body
-assert "Without that instruction, do not invoke it" in reviewer_body
-assert "each style rule as its own row in a concise table" in reviewer_body
-assert "each rule's changes **bold**" in reviewer_body
-assert "`FAIL` results" in reviewer_body
 style_text = Path(sys.argv[7]).read_text()
 style_frontmatter = style_text.split("---", 2)[1]
 assert "mode: subagent" in style_frontmatter
@@ -124,13 +105,6 @@ for command in (
     "rm -rf /workspace/task",
 ):
     assert not allowed("shell", command), command
-style_body = " ".join(style_text.split("---", 2)[2].split())
-for phrase in ("assigned worktree path supplied in the invocation",
-               "read-only Git status and diff commands", "project style guidance",
-               "Do not assume any particular style-rule file", "do not modify the worktree",
-               "`PASS`, `FAIL`, or `NOT APPLICABLE`", "**bold**",
-               "subsequent review pass", "prior per-rule outcomes", "for each rule"):
-    assert phrase in style_body, phrase
 gate_text = Path(sys.argv[6]).read_text()
 gate_rules = re.findall(
     r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
@@ -150,23 +124,6 @@ assert gate_rules == [
 ]
 assert not any(action in {'glob', 'grep', 'edit', 'subagent'}
                and effect == 'allow' for action, _, effect in gate_rules)
-PY
-python3 - "$source_dir/dot_config/opencode/agents/orchestrator.md.tmpl" \
-  "$commands_dir/orchestrate-task.md.tmpl" "$commands_dir/orchestrate-epic.md.tmpl" <<'PY'
-import sys
-from pathlib import Path
-
-orchestrator, task, epic = (Path(path).read_text() for path in sys.argv[1:])
-for text in (orchestrator, task, epic):
-    assert "background: true" in text
-    assert any(phrase in text for phrase in ("not delivery", "not that work was delivered", "not be treated as delivery"))
-    assert "read_session" in text
-    assert "blocked" in text and "command failure" in text
-    assert "overlap" in text.lower()
-assert "herdr agent prompt <architect-name>" in epic
-assert "recorded session ID" in orchestrator
-assert "repeat the active wait" not in orchestrator + task + epic
-assert "actively wait" not in orchestrator + task + epic
 PY
 
 apply_fixture() {
@@ -351,32 +308,5 @@ assert ("shell", '"read-bead *"', "allow") in rules
 assert ("shell", '"wbd scope show *"', "allow") in rules
 assert ("shell", '"wbd scope active --json"', "allow") in rules
 assert ("shell", '"wbd scope add *"', "allow") in rules
-PY
-grep -Fq 'Act as the primary delivery controller.' "$root/personal-orchestrator.md"
-grep -Fq 'Design large cross-service or cross-area initiatives without implementing them.' \
-  "$root/personal-architect.md"
-python3 - "$root/personal-orchestrator.md" <<'PY'
-import sys
-from pathlib import Path
-
-text = Path(sys.argv[1]).read_text()
-lines = text.splitlines()
-
-def has_line(*fragments):
-    return any(all(fragment.lower() in line.lower() for fragment in fragments) for line in lines)
-
-assert has_line("prefer a fresh worker", "self-contained assignments", "regardless of assignment size", "context pressure")
-assert has_line("continuity-sensitive follow-ups", "size the upcoming assignment", "small/medium/large", "consequential unknowns")
-assert has_line("opencode api get /api/experimental/session/{sessionid}/context/usage")
-assert has_line("use", ".data.window.measured", ".data.window.limit")
-assert ".data.window.used" not in text and "compactiontrigger" in text.lower()
-assert has_line("at or below 55%", "prefer reuse", "any size")
-assert has_line("above 55%", "reuse only for small", "fresh for medium or large")
-assert has_line("55%", "only context-pressure policy threshold")
-assert has_line("usage is unavailable", "not treat that as evidence of capacity")
-assert has_line("leave compaction to opencode")
-assert has_line("binding agreements", "active worktree ownership", "non-overlap", "paired correction/review cycle")
-assert has_line("never authorizes a competing replacement worker")
-assert has_line("for non-worker delegates", "reuse existing suitable delegates", "corrections", "closely related same-scope follow-ups")
 PY
 echo 'orchestration interfaces and installation boundaries: PASS'

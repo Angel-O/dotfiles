@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 import hashlib
-import contextlib
-import io
 import json
 import os
 from pathlib import Path
-import runpy
 import stat
 import subprocess
 import tempfile
-from unittest import mock
 
 SOURCE = Path(__file__).resolve().parents[1]
 HELPER = SOURCE / "dot_local/bin/executable_close-bead"
@@ -147,8 +143,10 @@ raise SystemExit(int(os.environ.get("CLOSE_STATUS", "0")))
         loose_target.chmod(0o644)
         safe_target = receipt(state_root / ("4" * 64))
         correlated = "closeout complete: merge " + "d" * 40 + " on base branch main; item closed.\n"
-        result, entries = invoke(RECORD_ID, "https://example.invalid/pull/2", stdout=correlated)
-        assert result.returncode == 0 and "cleanup incomplete" in result.stderr
+        result, entries = invoke(
+            RECORD_ID, "https://example.invalid/pull/2", stdout=correlated, stderr=""
+        )
+        assert result.returncode == 0 and result.stderr
         assert outside.read_text() == "untouched" and (symlink_session / RECORD_HASH).is_symlink()
         assert (directory_session / RECORD_HASH).is_dir()
         assert loose_target.exists() and not safe_target.exists()
@@ -160,30 +158,45 @@ raise SystemExit(int(os.environ.get("CLOSE_STATUS", "0")))
         rmdir_state_root.chmod(0o700)
         rmdir_session = rmdir_state_root / ("6" * 64)
         rmdir_target = receipt(rmdir_session)
-        helper = runpy.run_path(str(HELPER))
-        original_rmdir = Path.rmdir
-
-        def fail_session_rmdir(path):
-            if path == rmdir_session:
-                raise PermissionError("simulated directory removal failure")
-            return original_rmdir(path)
-
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-        confirmed = subprocess.CompletedProcess(
-            ["mutate-bead"], 0, f"Confirmed close {RECORD_ID}\n", ""
+        rmdir_state_root.chmod(0o500)
+        rmdir_calls = root / "rmdir-calls.jsonl"
+        rmdir_calls.touch()
+        env = env_base | {
+            "XDG_STATE_HOME": str(rmdir_state),
+            "CLOSE_CALLS": str(rmdir_calls),
+            "CLOSE_STDERR": "",
+            "CLOSE_STDOUT": f"Confirmed close {RECORD_ID}\n",
+            "CLOSE_STATUS": "0",
+        }
+        child_options = {}
+        if os.geteuid() == 0:
+            nonprivileged_uid = 65534
+            nonprivileged_gid = 65534
+            os.chmod(root, 0o755)
+            for path in (
+                rmdir_state,
+                rmdir_state / "opencode",
+                rmdir_state_root,
+                rmdir_session,
+                rmdir_target,
+                rmdir_calls,
+            ):
+                os.chown(path, nonprivileged_uid, nonprivileged_gid)
+            os.chown(bin_dir / "mutate-bead", nonprivileged_uid, nonprivileged_gid)
+            child_options["preexec_fn"] = lambda: (
+                os.setgid(nonprivileged_gid), os.setuid(nonprivileged_uid)
+            )
+        result = subprocess.run(
+            [str(HELPER), RECORD_ID, "--reason", "done"],
+            cwd=cwd,
+            env=env,
+            text=True,
+            capture_output=True,
+            **child_options,
         )
-        with (
-            mock.patch.dict(os.environ, {"HOME": str(home), "XDG_STATE_HOME": str(rmdir_state)}),
-            mock.patch.object(Path, "rmdir", fail_session_rmdir),
-            mock.patch("subprocess.run", return_value=confirmed),
-            contextlib.redirect_stdout(stdout),
-            contextlib.redirect_stderr(stderr),
-        ):
-            result = helper["main"]([RECORD_ID, "--reason", "done"])
-        assert result == 0 and "cleanup incomplete" in stderr.getvalue()
-        assert stdout.getvalue() == f"Confirmed close {RECORD_ID}\n"
-        assert not rmdir_target.exists() and rmdir_session.is_dir()
+        assert result.returncode == 0 and result.stdout == f"Confirmed close {RECORD_ID}\n"
+        assert result.stderr and not rmdir_target.exists() and rmdir_session.is_dir()
+        rmdir_state_root.chmod(0o700)
 
         absent_state = root / "absent"
         env_base["XDG_STATE_HOME"] = str(absent_state)

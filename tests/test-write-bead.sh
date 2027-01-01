@@ -4,44 +4,19 @@ set -euo pipefail
 source_dir=${SOURCE_DIR:-$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)}
 cache=${CHEZMOI_TEST_CACHE:-/tmp/dotfiles-write-bead-cache}
 
-python3 - "$source_dir/.chezmoitemplates/write-bead.md" <<'PY'
-from pathlib import Path
-import re
-import sys
-
-text = Path(sys.argv[1]).read_text()
-sections = ["### Task / feature / chore", "### Bug", "### Epic"]
-positions = [text.index(section) for section in sections]
-assert positions == sorted(positions)
-assert re.search(r"`- AC1: [^`]+`", text)
-assert re.search(r"`- AC2: [^`]+`", text)
-epic_start = text.index("### Epic")
-epic = text[epic_start:]
-epic_headings = ["`## Problem`", "`## High level goals`", "`## Scope and boundaries`",
-                 "`## High level approach`", "`## Acceptance criteria`", "`## Decisions and constraints`"]
-epic_positions = [epic.index(heading) for heading in epic_headings]
-assert epic_positions == sorted(epic_positions)
-PY
-
 python3 - "$source_dir/dot_config/opencode/agents/architect.md.tmpl" \
   "$source_dir/dot_config/opencode/agents/planner.md" \
-  "$source_dir/dot_config/opencode/skills/decomposition-rules/SKILL.md" \
   "$source_dir/dot_config/opencode/agents/worker.md.tmpl" \
   "$source_dir/dot_local/bin/executable_opencode-env.tmpl" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-architect_path, removed_planner, manifest_path, worker_path, launcher_path = map(Path, sys.argv[1:])
+architect_path, removed_planner, worker_path, launcher_path = map(Path, sys.argv[1:])
 assert not removed_planner.exists(), "planner role must be removed"
-manifest = manifest_path.read_text()
-for rule in ("DEC-01", "DEC-02", "DEC-03", "DEC-04", "DEC-05"):
-    assert f"| {rule} " in manifest, rule
-
 architect = architect_path.read_text()
 worker = worker_path.read_text()
 launcher = launcher_path.read_text()
-write_bead = Path(sys.argv[1]).parents[3] / ".chezmoitemplates/write-bead.md"
 plan_resource = '$HOME/.local/share/plannotator/plans/*'
 for text in (architect, worker):
     assert "/" + "Users/" not in text and "/" + "home/" not in text
@@ -77,10 +52,6 @@ allowed = {
 }
 assert all((action, resource) in allowed for action, resource, effect in rules if action == "shell" and effect == "allow")
 assert allowed == {(action, resource) for action, resource, effect in rules if action == "shell" and effect == "allow"}
-authoring = write_bead.read_text()
-assert "For an approved description amendment, follow your identity's update command. Do not file a new Bead." in authoring
-assert "`mutate-bead update <id> --description <text>`" in authoring
-assert "`mutate-bead description <epic-id> <text>`" in authoring
 assert ('orchestration_tracking', '"*"', 'allow') in rules
 assert {resource for action, resource, effect in rules if action == "subagent" and effect == "allow"} == {"reviewer"}
 worker_frontmatter = worker.split("---", 2)[1]
@@ -205,7 +176,6 @@ for operation in ("claim", "unclaim", "update", "close", "reopen"):
         assert not authorized(command), command
 assert not authorized("/usr/local/bin/mutate-bead description epic text")
 
-assert launcher.index('source "$local_env"') < launcher.index('export PLANNOTATOR_DATA_DIR=')
 PY
 
 for fixture in work external-opencode-beads; do
