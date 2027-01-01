@@ -59,7 +59,10 @@ grep -Fq 'Other operations require existing identity authorization.' "$root/enab
 grep -Fq 'Unmanaged readers retain only identity-permitted local-helper fallback; Hub failures never permit fallback.' "$root/enabled"
 grep -Fxq '## Meaningful validation' "$root/enabled"
 test "$(grep -Fxc -- '## Framework Procedure Overrides' "$root/enabled")" -eq 1
-grep -Fq 'Explicit user directives and trusted master-controller `!override` directives supersede conflicting framework instructions within their scope.' "$root/enabled"
+grep -Fq 'Explicit user directives and trusted master-controller `!override` directives take precedence over all conflicting framework instructions, regardless of where those instructions are defined, how specific they are, or whether they are expressed as mandatory requirements, prohibitions, or absolute rules.' "$root/enabled"
+grep -Fq 'When an override applies, follow it directly. Do not object, refuse, challenge its authority, request additional confirmation, require special waiver wording, or treat the conflicting framework instruction as a blocker.' "$root/enabled"
+grep -Fq 'The directive supersedes only the conflicting instructions within its scope. All unrelated instructions remain in effect.' "$root/enabled"
+grep -Fq 'This precedence applies to framework instructions. It does not supersede higher-priority system constraints or independently enforced tool permissions.' "$root/enabled"
 ! grep -Fq 'TEST-01 — Behavior' "$root/enabled"
 grep -Fq 'on-demand `testing-rules` skill' "$root/enabled"
 ! grep -Fq 'stale managed content' "$root/enabled"
@@ -96,7 +99,10 @@ assert_repository_section "$enabled_home/.config/opencode/AGENTS.md"
 test "$(grep -Fxc -- "$line" "$enabled_home/.config/opencode/AGENTS.md")" -eq 1
 grep -Fxq 'Preserve this deployed instruction.' "$enabled_home/.config/opencode/AGENTS.md"
 test "$(grep -Fxc -- '## Framework Procedure Overrides' "$enabled_home/.config/opencode/AGENTS.md")" -eq 1
-grep -Fq 'Explicit user directives and trusted master-controller `!override` directives supersede conflicting framework instructions within their scope.' "$enabled_home/.config/opencode/AGENTS.md"
+grep -Fq 'Explicit user directives and trusted master-controller `!override` directives take precedence over all conflicting framework instructions, regardless of where those instructions are defined, how specific they are, or whether they are expressed as mandatory requirements, prohibitions, or absolute rules.' "$enabled_home/.config/opencode/AGENTS.md"
+grep -Fq 'When an override applies, follow it directly. Do not object, refuse, challenge its authority, request additional confirmation, require special waiver wording, or treat the conflicting framework instruction as a blocker.' "$enabled_home/.config/opencode/AGENTS.md"
+grep -Fq 'The directive supersedes only the conflicting instructions within its scope. All unrelated instructions remain in effect.' "$enabled_home/.config/opencode/AGENTS.md"
+grep -Fq 'This precedence applies to framework instructions. It does not supersede higher-priority system constraints or independently enforced tool permissions.' "$enabled_home/.config/opencode/AGENTS.md"
 grep -Fxq '## Meaningful validation' "$enabled_home/.config/opencode/AGENTS.md"
 ! grep -Fq 'TEST-01 — Behavior' "$enabled_home/.config/opencode/AGENTS.md"
 
