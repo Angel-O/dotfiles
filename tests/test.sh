@@ -2240,6 +2240,7 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/testing-rules/SKILL.md
 .config/opencode/skills/update-agent-models/SKILL.md
 .config/opencode/skills/write-bead/SKILL.md
+.config/opencode/skills/write-docs/SKILL.md
 .local/bin/mutate-bead
 .local/bin/read-bead
 .local/bin/write-bead
