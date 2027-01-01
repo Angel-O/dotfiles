@@ -19,6 +19,16 @@ def fail(message, record_id=None):
     return 1
 
 
+def child_failure(operation, result):
+    detail = result.stderr.strip() or result.stdout.strip()
+    if len(detail) > 500:
+        detail = detail[:497] + "..."
+    message = f"{operation} failed (child exit status {result.returncode})"
+    if detail:
+        message += f": {detail}"
+    return message
+
+
 def receipt_id(stdout):
     value = json.loads(stdout)
     record_id = value.get("id") if isinstance(value, dict) else None
@@ -66,7 +76,7 @@ def main(args):
     except OSError as error:
         return fail(f"cannot verify active scope: {error}")
     if active.returncode:
-        return fail("cannot verify active scope")
+        return fail(child_failure("active scope verification", active))
     try:
         scope = json.loads(active.stdout)
         if not isinstance(scope, dict) or not isinstance(scope.get("id"), str) or not scope["id"].strip():
@@ -82,7 +92,7 @@ def main(args):
     except OSError as error:
         return fail(f"create failed: {error}")
     if created.returncode:
-        return fail("create failed")
+        return fail(child_failure("create", created))
     try:
         record_id = receipt_id(created.stdout)
     except (ValueError, TypeError, json.JSONDecodeError) as error:
@@ -101,7 +111,7 @@ def main(args):
     except OSError as error:
         return fail(f"filing incomplete: scope addition failed: {error}", record_id)
     if membership.returncode:
-        return fail("filing incomplete: scope addition failed", record_id)
+        return fail(f"filing incomplete: {child_failure('scope addition', membership)}", record_id)
     try:
         receipt = json.loads(membership.stdout)
         if (not isinstance(receipt, dict) or receipt.get("operation") != "add"
