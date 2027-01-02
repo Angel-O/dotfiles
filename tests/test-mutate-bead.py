@@ -3,6 +3,7 @@ import json
 import hashlib
 import os
 import runpy
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -60,7 +61,8 @@ raise SystemExit(int(os.environ.get("CLOSEOUT_STATUS", "0")))
         closeout.chmod(0o755)
 
         def invoke(*args, receipt, status="0", diagnostic="", closeout_stdout="",
-                   closeout_status="0", closeout_diagnostic="", cwd=None):
+                   closeout_status="0", closeout_diagnostic="", cwd=None,
+                   helper_path=HELPER, xdg_state_home=None):
             log.unlink(missing_ok=True)
             cwd_log.unlink(missing_ok=True)
             closeout_log.unlink(missing_ok=True)
@@ -68,11 +70,12 @@ raise SystemExit(int(os.environ.get("CLOSEOUT_STATUS", "0")))
             env.update(PATH=f"{stub_dir}:{env['PATH']}", WBD_LOG=str(log),
                        WBD_CWD_LOG=str(cwd_log), RECEIPT=receipt,
                        STATUS=status, DIAGNOSTIC=diagnostic, HOME=str(home),
-                       XDG_STATE_HOME=str(state), CLOSEOUT_LOG=str(closeout_log),
+                       XDG_STATE_HOME=str(xdg_state_home or state), CLOSEOUT_LOG=str(closeout_log),
+                       OPENCODE_SESSION_ID="mutate-fixture-session",
                        CLOSEOUT_STDOUT=closeout_stdout, CLOSEOUT_STATUS=closeout_status,
                        CLOSEOUT_DIAGNOSTIC=closeout_diagnostic)
             result = subprocess.run(
-                [str(HELPER), *args], cwd=cwd, text=True, capture_output=True, env=env
+                [str(helper_path), *args], cwd=cwd, text=True, capture_output=True, env=env
             )
             calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return result, calls
@@ -103,11 +106,59 @@ raise SystemExit(int(os.environ.get("CLOSEOUT_STATUS", "0")))
             assert result.returncode == 0, result.stderr
             assert result.stdout.strip() == f"Confirmed {args[0]} sample-1"
             assert calls == [[args[0], "sample-1", *args[2:], "--json"]], calls
+            if args[0] == "update" and "--description" in args:
+                session_key = hashlib.sha256(b"mutate-fixture-session").hexdigest()
+                record_key = hashlib.sha256(b"sample-1").hexdigest()
+                path = state / "opencode/bead-reads" / session_key / f"{record_key}.json"
+                assert json.loads(path.read_text()) == {
+                    "sha256": hashlib.sha256(b"").hexdigest()
+                }
         result, calls = invoke("description", "sample-1", "line one\nline two",
                                receipt='[{"id":"sample-1","description":"line one\\nline two"}]')
         assert result.returncode == 0
         assert result.stdout.strip() == "Confirmed update sample-1"
         assert calls == [["update", "sample-1", "--description", "line one\nline two", "--json"]]
+        session_key = hashlib.sha256(b"mutate-fixture-session").hexdigest()
+        record_key = hashlib.sha256(b"sample-1").hexdigest()
+        authored_receipt = state / "opencode/bead-reads" / session_key / f"{record_key}.json"
+        assert json.loads(authored_receipt.read_text()) == {
+            "sha256": hashlib.sha256(b"line one\nline two").hexdigest()
+        }
+        previous_receipt = authored_receipt.read_text()
+        result, _ = invoke("update", "sample-1", "--priority", "P2",
+                           receipt='[{"id":"sample-1","priority":2}]')
+        assert result.returncode == 0
+        assert authored_receipt.read_text() == previous_receipt
+        authored_receipt.write_text('{"progress":{"session":"old","id":"sample-1"}}\n')
+        installed_bin = root / "installed/.local/bin"
+        installed_bin.mkdir(parents=True)
+        installed_mutate = installed_bin / "mutate-bead"
+        shutil.copyfile(HELPER, installed_mutate)
+        shutil.copyfile(SOURCE / "dot_local/bin/_bead_receipts.py",
+                        installed_bin / "_bead_receipts.py")
+        installed_mutate.chmod(0o755)
+        result, _ = invoke(
+            "description", "sample-1", "installed amendment",
+            receipt='[{"id":"sample-1","description":"installed amendment"}]',
+            cwd=root, helper_path=installed_mutate,
+        )
+        assert result.returncode == 0, result.stderr
+        assert json.loads(authored_receipt.read_text()) == {
+            "sha256": hashlib.sha256(b"installed amendment").hexdigest()
+        }
+        previous_receipt = authored_receipt.read_text()
+        result, _ = invoke("update", "sample-1", "--description", "unconfirmed",
+                           receipt='[{"id":"sample-1","description":"different"}]')
+        assert result.returncode != 0
+        assert authored_receipt.read_text() == previous_receipt
+        blocked_state = root / "blocked-state"
+        blocked_state.write_text("fixture")
+        result, calls = invoke(
+            "description", "sample-1", "storage unavailable",
+            receipt='[{"id":"sample-1","description":"storage unavailable"}]',
+            xdg_state_home=blocked_state,
+        )
+        assert result.returncode == 0 and len(calls) == 1, result.stderr
         result, calls = invoke("description", "sample-1", "text", "--oops",
                                receipt='[{"id":"sample-1","description":"text"}]')
         assert result.returncode != 0 and not calls
@@ -220,7 +271,7 @@ raise SystemExit(int(os.environ.get("CLOSEOUT_STATUS", "0")))
 
         record_hash = hashlib.sha256(b"sample-1").hexdigest() + ".json"
         state_root = state / "opencode/bead-reads"
-        state_root.mkdir(parents=True)
+        state_root.mkdir(parents=True, exist_ok=True)
         state_root.chmod(0o700)
 
         def make_receipt(session_name, name=record_hash, contents="receipt"):

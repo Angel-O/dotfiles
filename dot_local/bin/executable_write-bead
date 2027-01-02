@@ -6,6 +6,10 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+
+from _bead_receipts import save_success
+
 USAGE = "usage: write-bead <wbd create arguments>"
 
 
@@ -45,6 +49,7 @@ def main(args):
         return 2 if not args else 0
 
     contexts = []
+    descriptions = []
     contextless = False
     issue_type = None
     has_json = False
@@ -56,12 +61,16 @@ def main(args):
                 return fail(f"{argument} needs a value")
             if argument == "--context":
                 contexts.append(args[index + 1])
+            elif argument == "--description":
+                descriptions.append(args[index + 1])
             elif argument == "--type":
                 issue_type = args[index + 1]
             index += 2
             continue
         if argument.startswith("--context="):
             contexts.append(argument.partition("=")[2])
+        elif argument.startswith("--description="):
+            descriptions.append(argument.partition("=")[2])
         elif argument == "--json":
             has_json = True
         elif argument == "--contextless":
@@ -69,6 +78,7 @@ def main(args):
         elif argument.startswith("--type="):
             issue_type = argument.partition("=")[2]
         index += 1
+    description = descriptions[0] if len(descriptions) == 1 and descriptions[0] != "-" else None
     if contextless and contexts:
         return fail("--context and --contextless cannot be combined")
     try:
@@ -121,6 +131,8 @@ def main(args):
     except (ValueError, TypeError, json.JSONDecodeError):
         return fail("filing incomplete: scope addition was not confirmed", record_id)
     print(f"Filed Bead {record_id}")
+    if description is not None:
+        save_success(record_id, description)
     return 0
 
 
