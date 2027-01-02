@@ -28,6 +28,7 @@ python3 - "$commands_dir/orchestrate-task.md.tmpl" "$commands_dir/orchestrate-ep
   "$source_dir/dot_config/opencode/agents/worker.md.tmpl" \
   "$source_dir/dot_config/opencode/agents/test-scope-reviewer.md" \
   "$source_dir/dot_config/opencode/agents/reviewer.md" \
+  "$source_dir/dot_config/opencode/agents/implementation-readiness-reviewer.md" \
   "$source_dir/dot_config/opencode/agents/scope-complexity-reviewer.md" \
   "$source_dir/dot_config/opencode/agents/code-style-reviewer.md" <<'PY'
 import re
@@ -63,7 +64,13 @@ reviewer_rules = re.findall(
 assert {resource for action, resource, effect in reviewer_rules if action == 'subagent' and effect == 'allow'} == {
     'scope-complexity-reviewer', 'code-style-reviewer'
 }
-style_text = Path(sys.argv[7]).read_text()
+readiness_text = Path(sys.argv[6]).read_text()
+readiness_rules = re.findall(
+    r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
+    readiness_text.split("---", 2)[1], re.MULTILINE
+)
+assert readiness_rules == [('"*"', '"*"', 'deny')]
+style_text = Path(sys.argv[8]).read_text()
 style_frontmatter = style_text.split("---", 2)[1]
 assert "mode: subagent" in style_frontmatter
 style_rules = re.findall(
@@ -105,7 +112,7 @@ for command in (
     "rm -rf /workspace/task",
 ):
     assert not allowed("shell", command), command
-gate_text = Path(sys.argv[6]).read_text()
+gate_text = Path(sys.argv[7]).read_text()
 gate_rules = re.findall(
     r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
     gate_text.split("---", 2)[1], re.MULTILINE
@@ -157,6 +164,7 @@ test -f "$root/personal/home/.config/opencode/commands/dry-code.md"
 test ! -e "$root/personal/home/.config/opencode/commands/refactoring.md"
 ! grep -Eq '^agent:' "$root/personal/home/.config/opencode/commands/dry-code.md"
 test -f "$root/personal/home/.config/opencode/agents/test-scope-reviewer.md"
+test -f "$root/personal/home/.config/opencode/agents/implementation-readiness-reviewer.md"
 test -f "$root/personal/home/.config/opencode/agents/scope-complexity-reviewer.md"
 test -f "$root/personal/home/.config/opencode/agents/code-style-reviewer.md"
 test ! -e "$root/personal/home/.config/opencode/commands/orchestrate-epic.md"

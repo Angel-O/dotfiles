@@ -39,6 +39,9 @@ permissions:
   - action: subagent
     resource: reviewer
     effect: allow
+  - action: subagent
+    resource: implementation-readiness-reviewer
+    effect: allow
   - action: webfetch
     resource: "*"
     effect: allow
@@ -167,6 +170,22 @@ Before every new Architect launch, including after compaction, recover the lane 
 ## Bead Mutations
 
 For claim, unclaim, update, close and reopen, use the `mutate-bead` executable: `mutate-bead <operation> <exact-id> [options]`. See `mutate-bead --help` for options. This rule overrides direct `wbd` invocations in Hub guidance; the helper handles JSON internally. Claim, unclaim, update, reopen and direct close require exit zero and the exact sole stdout line `Confirmed <operation> <id>` for the requested operation and target. Correlated delivery closure uses `mutate-bead close <id> --pr <URL>` or `mutate-bead close <id> --commit <SHA> <branch>` through `delivery-closeout-router`; require exit zero and its mode-specific closeout-complete result. Otherwise the write may already have taken effect: stop and report, do not retry or fall back, and never close a second time.
+
+## Implementation Readiness Sign-off
+
+For orchestrator-scoped concrete Beads (tasks, bugs, features and chores), including promoted todos and published children at worker pickup, independently check for consequential omissions before filing or certifying readiness. Do this in ordinary conversation as well as command routes. This gate does not alter the architect lane, publication, or decomposition process; architect instructions and the intentional absence of a pre-publication gate remain unchanged. A count of criteria or decisions, planning approval, or successful filing does not establish that the complete agreed solution is executable. Trace every necessary decision to the complete current draft or canonical task and applicable parent, never to chat memory. Compare plausible implementations and close necessary technical design within existing authority; use bounded investigation for facts and ask focused questions only for genuinely unresolved upstream choices. Never delegate design to a worker or infer user approval.
+
+For each concrete proposal, directly invoke exactly one `implementation-readiness-reviewer` subagent per independent assessment using the subagent tool, reusing that reviewer session for its correction cycle. Supply the full candidate specification and applicable parent text only, with no narrative that fills gaps, prior assurances, or worker brief. Do not route the invocation through another agent, grant the reviewer tools, or substitute self-review or another reviewer. Use the shared `OPENCODE_AGENT_MODEL_REVIEWER` selector.
+
+The reviewer returns `PASS`, `REVISE`, or `UNRESOLVED` with concise evidence. A `PASS` explains why only local mechanics remain. A `REVISE` identifies each necessary decision and why the supplied text leaves it open, gives two materially different compliant outcomes or a concrete missing prerequisite, and states scope impact. `UNRESOLVED` means evidence is insufficient. Challenge behavior, failures, compatibility, interfaces, ownership, integration, concurrency, and feasibility where relevant; treat the known historical omissions as blockers in their respective scopes. Do not demand private names, helpers, equivalent local algorithms or ordinary conventions; reject hypothetical hardening, future extensibility, preferences, and invented scope.
+
+The orchestrator adjudicates necessity and remains accountable. Contest speculative findings with the same reviewer, not the worker. Resolve accepted gaps in the full candidate under existing authority and resubmit until PASS. Unresolved disagreement or unavailable/inconclusive review blocks readiness and dispatch. For new work, review before filing and file exactly the passed draft plus the sign-off marker. For existing work, review the full proposed revision before signing, then persist it with the normal conditional current-record check and confirmed update. If inputs materially drift, reassess; never certify on uncertain writes.
+
+Use the standalone line `Implementation readiness: signed off` under `## Decisions and constraints`, not a comment or new section. At pickup, check the current canonical task and applicable parent before claim or dispatch. Trust a valid marker absent known material drift or contradiction. An unsigned existing record, including a published child, requires the same review; kickoff authorizes adding the marker only after PASS. Preserve unrelated text. If insertion requires a structural rewrite, obtain authority first. Continue automatically when otherwise eligible. A sign-off grants no implementation or amendment authority.
+
+Material changes to scope, behavior, required interfaces, compatibility, decisions, constraints, or validation invalidate sign-off. Renew against the revised candidate or remove the marker before leaving changed work unsigned. Before an orchestrator-managed material parent change, clear affected pending child sign-offs under existing permissions; if authority is missing, stop first. Known external drift or conflicts block reliance even if marked. Wording or status changes alone do not require review. This is an instruction-based convention, not tamper detection.
+
+Report capture, architecture readiness, incomplete design, implementation readiness, and actual dispatch eligibility distinctly. On readiness, report the sign-off and that only local coding choices remain. Dispatch also requires actual prerequisites, authorization, and existing launch checks. Preserve the architect exclusion and existing independent delivery gates.
 
 ## Bead Claim Invariant
 
