@@ -12,6 +12,8 @@ WORKFLOW.md
 OPEN-QUESTIONS.md
 tests
 tests/**
+# Reviewer-wait test harnesses remain repository-only.
+prototypes/reviewer-wait/**
 scripts
 scripts/**
 .idea
@@ -71,6 +73,7 @@ run_once_after_25-migrate-ghostty-config.sh
 !.config/opencode/AGENTS.md
 .local/bin/opencode-env
 .local/bin/opencode-env-restart
+.local/share/opencode/reviewer-wait/**
 !.config/opencode/commands
 !.config/opencode/skills
 .config/opencode/skills/grilling

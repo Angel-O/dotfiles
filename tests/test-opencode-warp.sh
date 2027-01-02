@@ -26,9 +26,10 @@ baseline = [
     },
     f"opencode-handoff@{pins['handoff']}",
     "../../.local/share/opencode/orchestration-tracking/src",
+    "../../.local/share/opencode/reviewer-wait",
 ]
 
-assert personal["plugins"] == baseline[:-1] + [plugin, baseline[-1]]
+assert personal["plugins"] == baseline[:3] + [plugin] + baseline[3:]
 assert work["plugins"] == baseline
 assert all("plugin" not in config for config in (personal, work))
 PY

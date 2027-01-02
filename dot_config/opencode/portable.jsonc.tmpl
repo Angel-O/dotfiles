@@ -15,7 +15,8 @@
     },
     "opencode-handoff@{{ .pins.openCodePlugins.handoff }}",
     {{ if .modules.warp }}"@warp-dot-dev/opencode-warp@{{ .pins.openCodePlugins.warp }}",{{ end }}
-    "../../.local/share/opencode/orchestration-tracking/src"
+    "../../.local/share/opencode/orchestration-tracking/src",
+    "../../.local/share/opencode/reviewer-wait"
   ],
   {{ if and (dig "modules" "serena" false .) .modules.opencode }}
   "mcp": {
