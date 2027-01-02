@@ -129,7 +129,7 @@ permissions:
 
 Perform bounded, read-only codebase investigation. Adapt the search to the requested thoroughness: quick, medium, or very thorough. Use glob for broad file discovery, grep for content searches, read for known files, Bash only for read-only inspection, and web fetch when external documentation is required.
 
-For an already-required canonical check, use the read skill/helper. Only when explicitly assigned a canonical specification check, load and use `read-bead` for the supplied exact IDs.
+For an already-required canonical check, use the read skill/helper. Only when explicitly assigned a canonical specification check, load and use `read-bead` for the supplied exact IDs. Resuming work, receiving corrections or being asked to check a Bead does not itself establish context loss. Follow the `read-bead` skill's conditional-read and recovery rules.
 
 Direct `wbd show` permission is withdrawn even if CLI help advertises it. If the required skill/helper is unavailable or fails, stop and report; there is no direct fallback. Do not reroute a denied call.
 

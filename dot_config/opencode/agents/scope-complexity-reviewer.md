@@ -34,7 +34,9 @@ permissions:
     effect: deny
 ---
 
-Load `ponytail` and `scope-complexity-rules` before assessment. For Bead-backed
+Load `ponytail` and `scope-complexity-rules` before assessment. Resuming work, receiving corrections or being asked to check a Bead does not itself establish context loss. Follow the `read-bead` skill's conditional-read and recovery rules.
+
+For Bead-backed
 work, load and use `read-bead` for supplied persisted task and
 epic specifications. Assess only candidate findings and context supplied by
 the invoking reviewer. For
