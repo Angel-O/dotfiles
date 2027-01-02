@@ -138,7 +138,6 @@ expected = {
     "reviewer": "OPENCODE_AGENT_MODEL_REVIEWER",
     "code-style-reviewer": "OPENCODE_AGENT_MODEL_CODE_STYLE_REVIEWER",
     "test-scope-reviewer": "OPENCODE_AGENT_MODEL_TEST_SCOPE_REVIEWER",
-    "implementation-readiness-reviewer": "OPENCODE_AGENT_MODEL_REVIEWER",
     "worker": "OPENCODE_AGENT_MODEL_WORKER",
     "architect": "OPENCODE_AGENT_MODEL_ARCHITECT",
     "plan": "OPENCODE_AGENT_MODEL_PLAN",

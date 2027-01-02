@@ -32,7 +32,6 @@ assert actual == [
     ("subagent", "integration", "allow"),
     ("subagent", "investigator", "allow"),
     ("subagent", "reviewer", "allow"),
-    ("subagent", "implementation-readiness-reviewer", "allow"),
     ("webfetch", '"*"', "allow"),
     ("todowrite", '"*"', "allow"),
     ("skill", '"*"', "allow"),
@@ -69,21 +68,6 @@ assert actual == [
 ]
 assert text.count("  - action: orchestration_tracking\n    resource: \"*\"\n    effect: allow") == 1
 assert "  - action: tool\n" not in frontmatter
-PY
-
-python3 - "$source_dir/dot_config/opencode/agents/implementation-readiness-reviewer.md" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-text = Path(sys.argv[1]).read_text()
-frontmatter = text.split("---", 2)[1]
-rules = re.findall(
-    r'^  - action: (.+)\n    resource: (.+)\n    effect: (.+)$',
-    frontmatter.split("permissions:", 1)[1],
-    re.MULTILINE,
-)
-assert rules == [('"*"', '"*"', "deny")]
 PY
 
 python3 - "$source_dir/dot_config/opencode/agents" <<'PY'

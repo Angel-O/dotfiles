@@ -290,7 +290,6 @@ expected = {
     "reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_REVIEWER}"},
     "test-scope-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_TEST_SCOPE_REVIEWER}"},
     "scope-complexity-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_REVIEWER}"},
-    "implementation-readiness-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_REVIEWER}"},
     "code-style-reviewer": {"model": "{env:OPENCODE_AGENT_MODEL_CODE_STYLE_REVIEWER}"},
 }
 assert set(portable["agents"]) == set(expected)
@@ -543,7 +542,6 @@ contracts = {
         ("subagent", "integration", "allow"),
         ("subagent", "investigator", "allow"),
         ("subagent", "reviewer", "allow"),
-        ("subagent", "implementation-readiness-reviewer", "allow"),
         ("webfetch", '"*"', "allow"),
         ("todowrite", '"*"', "allow"),
         ("skill", '"*"', "allow"),
@@ -708,9 +706,6 @@ contracts = {
         ("shell", '"wbd show *"', "deny"),
         ("shell", '"wbd --json show *"', "deny"),
         ("shell", '"read-bead *--expand-dependencies*"', "deny"),
-    ]),
-    "implementation-readiness-reviewer": ("subagent", [
-        ('"*"', '"*"', "deny"),
     ]),
     "test-scope-reviewer": ("subagent", [
         ('"*"', '"*"', "deny"),
@@ -947,7 +942,6 @@ ponytail_allowed = {"orchestrator", "architect", "scope-complexity-reviewer"}
 for name in (
     "orchestrator", "architect", "scope-complexity-reviewer", "worker", "reviewer",
     "investigator", "integration", "code-style-reviewer", "test-scope-reviewer",
-    "implementation-readiness-reviewer",
 ):
     expected = "allow" if name in ponytail_allowed else "deny"
     assert decision(name, "skill", "ponytail") == expected, name
@@ -2044,7 +2038,7 @@ assert cli["diffs"]["fullscreen"] is False
 assert cli["debug"] == {"devtools": True, "timing": False, "turn_tokens": True}
 PY
 assert_agent_contracts "$personal_home/.config/opencode/agents"
-for agent in orchestrator integration investigator reviewer implementation-readiness-reviewer worker architect; do
+for agent in orchestrator integration investigator reviewer worker architect; do
   test -f "$personal_home/.config/opencode/agents/$agent.md"
 done
 test ! -e "$personal_home/.config/opencode/agents/planner.md"
