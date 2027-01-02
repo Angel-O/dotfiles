@@ -1,4 +1,6 @@
 # Repository-only documentation and validation assets.
+.local/bin/__pycache__
+.local/bin/__pycache__/**
 docs
 docs/**
 README.md
@@ -92,6 +94,7 @@ run_once_after_25-migrate-ghostty-config.sh
 .config/opencode/skills/write-bead/**
 .local/bin/write-bead
 .local/bin/mutate-bead
+.local/bin/_bead_receipts.py
 {{- end }}
 
 {{- if or (not .modules.opencode) (not .modules.herdr) }}
