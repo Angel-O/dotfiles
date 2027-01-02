@@ -8,7 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
-from _bead_receipts import clear_state, digest, load_state, save_state, state_path
+from _bead_receipts import clear_state, digest, load_state, save_state, state_path, success_state
 
 UNCHANGED = (
     "Unchanged — reuse only if the full specification is still in context; "
@@ -266,9 +266,9 @@ def main():
             sys.stdout.write(stream)
             sys.stdout.flush()
             if deliver:
-                save_state(receipt, {"sha256": description_hash})
+                save_state(receipt, success_state(description_hash=description_hash))
             elif active_progress is not None and prior_success_hash is not None:
-                if not save_state(receipt, {"sha256": prior_success_hash}):
+                if not save_state(receipt, success_state(description_hash=prior_success_hash)):
                     clear_state(receipt)
             return 0
 
@@ -300,13 +300,13 @@ def main():
                 })
             if continuation and chain_valid and not saved_progress:
                 if kind == "unchanged" and metadata and prior_success_hash is not None:
-                    if not save_state(receipt, {"sha256": prior_success_hash}):
+                    if not save_state(receipt, success_state(description_hash=prior_success_hash)):
                         clear_state(receipt)
                 else:
                     clear_state(receipt)
             elif not continuation and not saved_progress and session and active_progress is not None:
                 if kind == "unchanged" and metadata and prior_success_hash is not None:
-                    if not save_state(receipt, {"sha256": prior_success_hash}):
+                    if not save_state(receipt, success_state(description_hash=prior_success_hash)):
                         clear_state(receipt)
                 else:
                     clear_state(receipt)
@@ -323,11 +323,11 @@ def main():
             if session and chain_valid:
                 if kind == "unchanged" and metadata:
                     if prior_success_hash is not None:
-                        if not save_state(receipt, {"sha256": prior_success_hash}):
+                        if not save_state(receipt, success_state(description_hash=prior_success_hash)):
                             clear_state(receipt)
                     else:
                         clear_state(receipt)
-                elif deliver and not save_state(receipt, {"sha256": description_hash}):
+                elif deliver and not save_state(receipt, success_state(description_hash=description_hash)):
                     clear_state(receipt)
         return 0
     except (OSError, UnicodeError, ValueError) as error:

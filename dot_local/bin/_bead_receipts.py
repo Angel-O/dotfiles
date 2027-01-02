@@ -16,18 +16,40 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def receipt_root():
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    return state_home / "opencode/bead-reads"
+
+
 def state_path(record_id):
     session = os.environ.get("OPENCODE_SESSION_ID")
     if not session:
         return None, None
-    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    return session, state_home / "opencode/bead-reads" / digest(session) / f"{digest(record_id)}.json"
+    return session, receipt_root() / digest(session) / f"{digest(record_id)}.json"
+
+
+def private_directory(path):
+    info = path.lstat()
+    return (
+        stat.S_ISDIR(info.st_mode)
+        and info.st_uid == os.geteuid()
+        and info.st_mode & 0o077 == 0
+    )
+
+
+def private_file(path):
+    info = path.lstat()
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.geteuid()
+        and info.st_mode & 0o077 == 0
+    )
 
 
 def check_private(path, create=False):
     for directory in (path.parent.parent, path.parent):
         try:
-            info = directory.lstat()
+            safe = private_directory(directory)
         except NotADirectoryError:
             return False
         except FileNotFoundError:
@@ -35,18 +57,18 @@ def check_private(path, create=False):
                 return False
             try:
                 directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-                info = directory.lstat()
+                safe = private_directory(directory)
             except NotADirectoryError:
                 return False
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        if not safe:
             raise OSError("receipt directory is not private")
     try:
-        info = path.lstat()
+        safe = private_file(path)
     except NotADirectoryError:
         return False
     except FileNotFoundError:
         return create
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+    if not safe:
         raise OSError("receipt is not private")
     return True
 
@@ -97,23 +119,19 @@ def clear_state(path):
     path.unlink()
 
 
-def private_directory(path):
-    info = path.lstat()
-    return (
-        stat.S_ISDIR(info.st_mode)
-        and info.st_uid == os.geteuid()
-        and info.st_mode & 0o077 == 0
-    )
+def success_state(description=None, *, description_hash=None):
+    if description_hash is None:
+        description_hash = digest(description)
+    return {"sha256": description_hash}
 
 
-def save_success(record_id, description):
+def save_success(record_id, description=None, *, description_hash=None):
     _, path = state_path(record_id)
-    return save_state(path, {"sha256": digest(description)})
+    return save_state(path, success_state(description, description_hash=description_hash))
 
 
 def cleanup_receipts(record_id):
-    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    root = state_home / "opencode/bead-reads"
+    root = receipt_root()
     receipt_name = digest(record_id) + ".json"
     incomplete = False
     try:
@@ -136,10 +154,10 @@ def cleanup_receipts(record_id):
                 continue
             receipt = session / receipt_name
             try:
-                info = receipt.lstat()
+                safe = private_file(receipt)
             except FileNotFoundError:
                 continue
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            if not safe:
                 incomplete = True
                 continue
             receipt.unlink()
