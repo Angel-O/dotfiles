@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 
 const root = path.dirname(fileURLToPath(import.meta.url))
-const pluginPath = root
+const pluginPath = path.resolve(root, "../../dot_local/share/opencode/reviewer-wait")
 const tempBase = "/private/var/folders/2c/7brxyf_562n9x7hfvpsr7thm0000gq/T/opencode"
 const PASSWORD = "reviewer-wait-disposable-runtime-secret"
 const timeout = (promise, label, ms = 8000) => new Promise((resolve, reject) => {

@@ -24,7 +24,17 @@ chezmoi execute-template --source "$source_dir" --config "$source_dir/tests/fixt
   <"$source_dir/dot_config/opencode/commands/orchestrate-epic.md.tmpl" >"$rendered_epic"
 sh -n "$installer"
 
-python3 - "$config" "$personal_config" "$source_dir/.chezmoidata.toml" "$source_dir/renovate.json" <<'PY'
+work_home="$root/installed-work-home"
+personal_home="$root/installed-personal-home"
+mkdir -p "$work_home/.config/opencode/skills" "$personal_home/.config/opencode/skills"
+chezmoi apply --source "$source_dir" --destination "$work_home" \
+  --config "$source_dir/tests/fixtures/work.toml" --cache "$root/work-cache" \
+  --persistent-state "$root/work-state.boltdb" --exclude scripts,externals --force
+chezmoi apply --source "$source_dir" --destination "$personal_home" \
+  --config "$source_dir/tests/fixtures/personal.toml" --cache "$root/personal-cache" \
+  --persistent-state "$root/personal-state.boltdb" --exclude scripts,externals --force
+
+python3 - "$config" "$personal_config" "$source_dir/.chezmoidata.toml" "$source_dir/renovate.json" "$work_home" "$personal_home" <<'PY'
 import json
 import re
 import sys
@@ -47,9 +57,11 @@ assert portable["experimental"] == {
 }
 plugins = portable["plugins"]
 assert "../../.local/share/opencode/opencode-todo/src" not in plugins
+reviewer_wait = "../../.local/share/opencode/reviewer-wait"
+assert plugins.count(reviewer_wait) == 1, plugins
 tracker = [entry for entry in plugins if "orchestration-tracking" in str(entry)]
 assert len(tracker) == 1, plugins
-assert plugins[-1] is tracker[0], plugins
+assert plugins[-2] is tracker[0], plugins
 assert tracker[0] == "../../.local/share/opencode/orchestration-tracking/src"
 assert isinstance(tracker[0], str), tracker
 assert plugins.count(tracker[0]) == 1, plugins
@@ -64,8 +76,9 @@ assert plugins == [
     },
     f"opencode-handoff@{plugin_pins['handoff']}",
     "../../.local/share/opencode/orchestration-tracking/src",
+    reviewer_wait,
 ]
-assert personal["plugins"] == plugins[:-1] + [f"@warp-dot-dev/opencode-warp@{plugin_pins['warp']}", plugins[-1]]
+assert personal["plugins"] == plugins[:3] + [f"@warp-dot-dev/opencode-warp@{plugin_pins['warp']}"] + plugins[3:]
 assert personal["plugins"].count(f"opencode-handoff@{plugin_pins['handoff']}") == 1
 assert plugins.count(f"opencode-handoff@{plugin_pins['handoff']}") == 1
 plannotator = [entry for entry in plugins if isinstance(entry, dict) and entry.get("package") == f"@plannotator/opencode@{plugin_pins['plannotator']}"]
@@ -79,6 +92,16 @@ managed_src.mkdir(parents=True)
 (managed_src / "index.ts").write_text("export default {};\n")
 assert (config_dir / tracker[0]).resolve() == managed_src.resolve()
 assert (config_dir / tracker[0] / "index.ts").is_file()
+source_runtime = Path(sys.argv[3]).parent / "dot_local/share/opencode/reviewer-wait/index.js"
+for home, expected in ((Path(sys.argv[5]), portable), (Path(sys.argv[6]), personal)):
+    installed_config_path = home / ".config/opencode/portable.jsonc"
+    installed = json.loads(installed_config_path.read_text())
+    assert installed["plugins"] == expected["plugins"]
+    assert installed["plugins"].count(reviewer_wait) == 1
+    installed_runtime = (installed_config_path.parent / reviewer_wait).resolve()
+    expected_runtime = (home / ".local/share/opencode/reviewer-wait").resolve()
+    assert installed_runtime == expected_runtime, (installed_runtime, expected_runtime)
+    assert (installed_runtime / "index.js").read_bytes() == source_runtime.read_bytes()
 assert set(pins) == {"source", "tag", "archiveSha256"}
 assert pins["source"] == "Angel-O/orchestration-tracking"
 def supports_tracker_tag(tag):
@@ -131,6 +154,19 @@ managed=$(chezmoi managed --source "$source_dir" \
   --config "$source_dir/tests/fixtures/personal.toml" --cache "$root/cache" \
   --exclude externals --include files)
 printf '%s\n' "$managed" | grep -Fxq '.config/opencode/commands/tracking-report.md'
+printf '%s\n' "$managed" | grep -Fxq '.local/share/opencode/reviewer-wait/index.js'
+if printf '%s\n' "$managed" | grep -Fq 'prototypes/reviewer-wait/'; then
+  printf 'reviewer-wait test harnesses must remain unmanaged.\n' >&2
+  exit 1
+fi
+work_managed=$(chezmoi managed --source "$source_dir" \
+  --config "$source_dir/tests/fixtures/work.toml" --cache "$root/work-cache" \
+  --exclude externals --include files)
+printf '%s\n' "$work_managed" | grep -Fxq '.local/share/opencode/reviewer-wait/index.js'
+if printf '%s\n' "$work_managed" | grep -Fq 'prototypes/reviewer-wait/'; then
+  printf 'reviewer-wait test harnesses must remain unmanaged.\n' >&2
+  exit 1
+fi
 disabled_managed=$(chezmoi managed --source "$source_dir" \
   --config "$source_dir/tests/fixtures/helix-only.toml" --cache "$root/disabled-cache" \
   --exclude externals --include files)
@@ -140,6 +176,14 @@ if printf '%s\n' "$disabled_managed" | grep -Fxq '.config/opencode/commands/trac
 fi
 if printf '%s\n' "$disabled_managed" | grep -Fxq '.config/opencode/portable.jsonc'; then
   printf 'portable OpenCode config must not be managed when OpenCode is disabled.\n' >&2
+  exit 1
+fi
+if printf '%s\n' "$disabled_managed" | grep -Fxq '.local/share/opencode/reviewer-wait/index.js'; then
+  printf 'reviewer-wait runtime must not be managed when OpenCode is disabled.\n' >&2
+  exit 1
+fi
+if printf '%s\n' "$disabled_managed" | grep -Fq 'prototypes/reviewer-wait/'; then
+  printf 'reviewer-wait test harnesses must never be managed.\n' >&2
   exit 1
 fi
 

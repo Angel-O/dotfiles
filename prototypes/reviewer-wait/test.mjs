@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import plugin from "./index.js"
+import plugin from "../../dot_local/share/opencode/reviewer-wait/index.js"
 
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
