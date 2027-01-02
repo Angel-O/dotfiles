@@ -13,7 +13,7 @@ version = "3.9.1"
 [pins.beads]
 source = "Angel-O/beads"
 branch = "feat/bulk-history-read"
-ref = "6977ccc7628cf17d5dcb9478bccee9581a49a641"
+ref = "6238de603173381881ab736446c0359566ffbf84"
 
 [pins.beadsViewer]
 source = "Angel-O/beads_viewer"
