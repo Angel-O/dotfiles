@@ -2359,6 +2359,7 @@ cat >"$root/external-opencode-beads/managed.expected" <<'EOF'
 .config/opencode/skills/delivery-sync-and-cleanup/scripts/sync-reference
 .config/opencode/skills/memex-quick-search/SKILL.md
 .config/opencode/skills/opencode-live-settings/SKILL.md
+.config/opencode/skills/opencode-session-link/SKILL.md
 .config/opencode/skills/read-bead/SKILL.md
 .config/opencode/skills/scope-complexity-rules/SKILL.md
 .config/opencode/skills/terminal-mermaid/SKILL.md
