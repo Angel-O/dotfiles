@@ -42,3 +42,7 @@ Do not use `memex session` for ordinary lookup or read a full session. Load the
 release-managed `memex-search` skill only for ambiguous discovery,
 multi-session synthesis, transcript reconstruction, analogous-work
 investigation, or equivalent advanced retrieval.
+
+Whenever presenting an OpenCode session, including after escalating to
+`memex-search`, load and follow the `opencode-session-link` skill. This applies
+regardless of how the session was discovered.
